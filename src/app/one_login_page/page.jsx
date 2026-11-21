@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -82,6 +81,13 @@ export default function OneLoginPage() {
 
             <p className="login-form-message" role="status" aria-live="polite">
               {message}
+            </p>
+
+            <p style={{ margin: "10px 0 0", textAlign: "center", fontSize: "0.9rem", color: "#344b66" }}>
+              New to UniConnect?{" "}
+              <a href="/one_register_page" style={{ color: "#2563eb", fontWeight: 700 }}>
+                Create an account
+              </a>
             </p>
           </form>
         </section>

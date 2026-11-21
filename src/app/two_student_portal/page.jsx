@@ -16,6 +16,7 @@ export default function TwoStudentPortal() {
   const [selected, setSelected] = useState(null);
   const [applying, setApplying] = useState(null);
   const [notice, setNotice] = useState("");
+  const [profileSkills, setProfileSkills] = useState("");
 
   // Load the open projects from the database.
   const loadOpportunities = useCallback(async () => {
@@ -37,6 +38,16 @@ export default function TwoStudentPortal() {
   useEffect(() => {
     loadOpportunities();
   }, [loadOpportunities]);
+
+  // The skills saved on the student's profile are filled into the apply window.
+  useEffect(() => {
+    fetch("/api/profile")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (data?.profile) setProfileSkills(data.profile.skills.join(", "));
+      })
+      .catch(() => { });
+  }, []);
 
   const facultyOptions = useMemo(
     () => [...new Set(opportunities.map((item) => item.facultyName))].sort(),
@@ -323,6 +334,7 @@ export default function TwoStudentPortal() {
       {applying && (
         <ApplyModal
           opportunity={applying}
+          defaultSkills={profileSkills}
           onClose={() => setApplying(null)}
           onSubmit={submitApplication}
         />

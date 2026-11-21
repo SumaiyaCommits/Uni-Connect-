@@ -10,6 +10,52 @@ function statusClass(status) {
   return "fa-pending";
 }
 
+function formatSize(bytes) {
+  if (bytes < 1048576) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1048576).toFixed(2)} MB`;
+}
+
+// The student's picture, or their initials when they have not added one.
+function Avatar({ name, photoUrl, size }) {
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
+  const base = { width: size, height: size, borderRadius: "50%", flexShrink: 0 };
+
+  if (photoUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={photoUrl}
+        alt={`${name}'s picture`}
+        style={{ ...base, objectFit: "cover" }}
+      />
+    );
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        ...base,
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        background: "#eff6ff",
+        color: "#2563eb",
+        fontWeight: 800,
+        fontSize: Math.round(size * 0.36),
+      }}
+    >
+      {initials}
+    </span>
+  );
+}
+
 export default function FacultyApplicationsPage() {
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -263,19 +309,26 @@ export default function FacultyApplicationsPage() {
               visibleApplications.map((application) => (
                 <article className="fa-application-card" key={application.id}>
                   <div className="fa-card-head">
-                    <div>
-                      <h2 className="fa-student-name">
-                        {application.name}
-                      </h2>
-                      <div className="fa-project-name">
-                        Applied to: {application.project}
-                      </div>
-                      <div className="fa-status-row">
-                        <span
-                          className={`fa-status ${statusClass(application.status)}`}
-                        >
-                          {application.status}
-                        </span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                      <Avatar
+                        name={application.name}
+                        photoUrl={application.photoUrl}
+                        size={46}
+                      />
+                      <div>
+                        <h2 className="fa-student-name">
+                          {application.name}
+                        </h2>
+                        <div className="fa-project-name">
+                          Applied to: {application.project}
+                        </div>
+                        <div className="fa-status-row">
+                          <span
+                            className={`fa-status ${statusClass(application.status)}`}
+                          >
+                            {application.status}
+                          </span>
+                        </div>
                       </div>
                     </div>
 
@@ -302,6 +355,13 @@ export default function FacultyApplicationsPage() {
                       <span className="fa-metric-label">Skill match</span>
                       <span className="fa-metric-value fa-match-value">
                         {application.match}%
+                      </span>
+                    </div>
+
+                    <div className="fa-metric">
+                      <span className="fa-metric-label">CV</span>
+                      <span className="fa-metric-value">
+                        {application.cv ? "Attached" : "Not uploaded"}
                       </span>
                     </div>
                   </div>
@@ -368,12 +428,19 @@ export default function FacultyApplicationsPage() {
             aria-labelledby="fa-modal-title"
           >
             <div className="fa-modal-header">
-              <div>
-                <span className="fa-modal-eyebrow">Application details</span>
-                <h2 id="fa-modal-title">{selected.name}</h2>
-                <p className="fa-project-name">
-                  Applied to: {selected.project}
-                </p>
+              <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                <Avatar
+                  name={selected.name}
+                  photoUrl={selected.photoUrl}
+                  size={64}
+                />
+                <div>
+                  <span className="fa-modal-eyebrow">Application details</span>
+                  <h2 id="fa-modal-title">{selected.name}</h2>
+                  <p className="fa-project-name">
+                    Applied to: {selected.project}
+                  </p>
+                </div>
               </div>
 
               <button
@@ -401,6 +468,15 @@ export default function FacultyApplicationsPage() {
                 CGPA: {selected.cgpa.toFixed(2)} / 4.00
                 {" · "}
                 Skill match: {selected.match}%
+              </p>
+              <p>
+                {selected.cv ? (
+                  <a href={`/api/profile/file?kind=cv&u=${selected.studentId}`}>
+                    Download CV · {selected.cv.name} ({formatSize(selected.cv.size)})
+                  </a>
+                ) : (
+                  "No CV uploaded."
+                )}
               </p>
             </div>
 

@@ -5,9 +5,9 @@ import "./apply-modal.css";
 
 // onSubmit({ reason, skills }) should return an error message (text) when the
 // application was refused, or nothing when it was accepted.
-export default function ApplyModal({ opportunity, onClose, onSubmit }) {
+export default function ApplyModal({ opportunity, defaultSkills = "", onClose, onSubmit }) {
   const [reason, setReason] = useState("");
-  const [skills, setSkills] = useState("");
+  const [skills, setSkills] = useState(defaultSkills);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 

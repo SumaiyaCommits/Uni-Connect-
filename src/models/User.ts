@@ -21,6 +21,13 @@ const userSchema = new Schema(
         // Students
         universityId: { type: String, trim: true },
         cgpa: { type: Number },
+        skills: { type: [String], default: undefined },
+        cvFileId: { type: Schema.Types.ObjectId }, // GridFS file in "profiles"
+        cvName: { type: String },
+        cvSize: { type: Number },
+
+        // Faculty: free-text office hours, e.g. "Sun-Thu, 10:00 AM-12:00 PM"
+        officeHours: { type: String, trim: true, maxlength: 80 },
 
         // Counsellors: weekly availability (0 = Sunday ... 6 = Saturday)
         initials: { type: String, trim: true },
@@ -28,6 +35,11 @@ const userSchema = new Schema(
         workDays: { type: [Number], default: undefined },
         officeStart: { type: String }, // "HH:mm", 24-hour
         officeEnd: { type: String },
+
+        // Everyone
+        gender: { type: String, trim: true, maxlength: 20 },
+        phone: { type: String, trim: true, maxlength: 20 },
+        photoFileId: { type: Schema.Types.ObjectId }, // GridFS file in "profiles"
     },
     { timestamps: true }
 );

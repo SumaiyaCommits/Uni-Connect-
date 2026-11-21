@@ -1,32 +1,161 @@
-
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-const initialSkills = [
-  "Python",
-  "UI/UX Design",
-  "Data Analysis",
-  "Teamwork",
-];
+const GENDERS = ["Female", "Male", "Other", "Prefer not to say"];
+const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+const MAX_CV_BYTES = 10 * 1024 * 1024;
+
+const inputStyle = {
+  width: "100%",
+  height: 40,
+  padding: "0 10px",
+  border: "1px solid #d8e2ef",
+  borderRadius: 10,
+  background: "#fbfdff",
+  color: "#172b4d",
+  font: "inherit",
+};
+
+function formatSize(bytes) {
+  if (bytes < 1048576) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1048576).toFixed(2)} MB`;
+}
 
 export default function StudentProfile() {
-  const [photo, setPhoto] = useState("");
-  const [photoName, setPhotoName] = useState("");
-  const [contactVisible, setContactVisible] = useState(false);
-  const [skills, setSkills] = useState(initialSkills);
+  // `profile` is what is saved in the database. The fields below are the
+  // edits on screen, which are saved when "Save profile" is pressed.
+  const [profile, setProfile] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [gender, setGender] = useState("");
+  const [phone, setPhone] = useState("");
+  const [skills, setSkills] = useState([]);
   const [skillInput, setSkillInput] = useState("");
-  const [cv, setCv] = useState(null);
+  const [contactVisible, setContactVisible] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState("");
   const [notice, setNotice] = useState("");
 
   const photoRef = useRef(null);
   const cvRef = useRef(null);
   const noticeTimer = useRef(null);
 
+  useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
+
   function showNotice(message) {
     setNotice(message);
     window.clearTimeout(noticeTimer.current);
     noticeTimer.current = window.setTimeout(() => setNotice(""), 3000);
+  }
+
+  // Copies a saved profile into the editable fields.
+  function fillForm(saved) {
+    setProfile(saved);
+    setGender(saved.gender);
+    setPhone(saved.phone);
+    setSkills(saved.skills);
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const response = await fetch("/api/profile");
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not load your profile.");
+        if (!cancelled) fillForm(data.profile);
+      } catch (error) {
+        if (!cancelled) setLoadError(error.message || "Could not load your profile.");
+      }
+    }
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function saveProfile() {
+    if (!profile || saving) return;
+    setSaving(true);
+
+    try {
+      const response = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gender, phone, skills }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        showNotice(data.error || "Could not save your profile.");
+        return;
+      }
+
+      fillForm(data.profile);
+      showNotice("Profile saved.");
+    } catch {
+      showNotice("Something went wrong. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function discardChanges() {
+    if (!profile) return;
+    fillForm(profile);
+    setSkillInput("");
+    setContactVisible(false);
+    showNotice("Changes discarded.");
+  }
+
+  // Pictures and CVs are saved as soon as they are chosen.
+  async function uploadFile(kind, file) {
+    setUploading(kind);
+
+    try {
+      const form = new FormData();
+      form.append("kind", kind);
+      form.append("file", file);
+
+      const response = await fetch("/api/profile/file", {
+        method: "POST",
+        body: form,
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        showNotice(data.error || "Upload failed.");
+        return;
+      }
+
+      setProfile(data.profile); // keeps any unsaved edits in the form
+      showNotice(kind === "photo" ? "Profile picture saved." : "CV saved.");
+    } catch {
+      showNotice("Something went wrong. Please try again.");
+    } finally {
+      setUploading("");
+    }
+  }
+
+  async function removeFile(kind) {
+    try {
+      const response = await fetch(`/api/profile/file?kind=${kind}`, {
+        method: "DELETE",
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        showNotice(data.error || "Could not remove the file.");
+        return;
+      }
+
+      setProfile(data.profile);
+      showNotice(kind === "photo" ? "Profile picture removed." : "CV removed.");
+    } catch {
+      showNotice("Something went wrong. Please try again.");
+    }
   }
 
   function handlePhoto(file) {
@@ -36,14 +165,12 @@ export default function StudentProfile() {
       showNotice("Please choose an image file.");
       return;
     }
+    if (file.size > MAX_PHOTO_BYTES) {
+      showNotice("That picture is larger than 2 MB.");
+      return;
+    }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setPhoto(reader.result);
-      setPhotoName(file.name);
-      showNotice("Profile picture preview updated.");
-    };
-    reader.readAsDataURL(file);
+    uploadFile("photo", file);
   }
 
   function handleCv(file) {
@@ -53,9 +180,12 @@ export default function StudentProfile() {
       showNotice("Please choose a supported CV or portfolio file.");
       return;
     }
+    if (file.size > MAX_CV_BYTES) {
+      showNotice("That file is larger than 10 MB.");
+      return;
+    }
 
-    setCv(file);
-    showNotice("File selected for local preview.");
+    uploadFile("cv", file);
   }
 
   function addSkill(event) {
@@ -68,25 +198,17 @@ export default function StudentProfile() {
       showNotice("That skill is already on your profile.");
       return;
     }
+    if (skills.length >= 15) {
+      showNotice("You can list up to 15 skills.");
+      return;
+    }
 
     setSkills((previous) => [...previous, value]);
     setSkillInput("");
-    showNotice("Skill tag added.");
+    showNotice("Skill added. Press Save profile to keep it.");
   }
 
-  function resetDemo() {
-    setPhoto("");
-    setPhotoName("");
-    setContactVisible(false);
-    setSkills(initialSkills);
-    setSkillInput("");
-    setCv(null);
-
-    if (photoRef.current) photoRef.current.value = "";
-    if (cvRef.current) cvRef.current.value = "";
-
-    showNotice("Demo profile reset.");
-  }
+  const ready = Boolean(profile);
 
   return (
     <main className="student-profile-page profile-page">
@@ -97,6 +219,9 @@ export default function StudentProfile() {
           Showcase your background, skills, and experience to help
           faculty discover the right fit.
         </p>
+        {loadError && (
+          <p style={{ color: "#be123c", fontWeight: 650 }}>{loadError}</p>
+        )}
       </section>
 
       <div className="profile-layout">
@@ -109,16 +234,24 @@ export default function StudentProfile() {
 
             <label className="dropzone" htmlFor="photo-input">
               <div className="avatar">
-                {photo ? (
-                  <img src={photo} alt="Profile preview" />
+                {profile?.photoUrl ? (
+                  <img src={profile.photoUrl} alt="Your profile picture" />
                 ) : (
-                  <span>ST</span>
+                  <span>{profile?.initials || "ST"}</span>
                 )}
               </div>
 
-              <strong>{photoName || "Drop your photo here"}</strong>
+              <strong>
+                {uploading === "photo"
+                  ? "Uploading…"
+                  : profile?.photoUrl
+                    ? "Your picture"
+                    : "Drop your photo here"}
+              </strong>
               <span>Or choose a picture from your device</span>
-              <span className="upload-btn">Upload picture</span>
+              <span className="upload-btn">
+                {profile?.photoUrl ? "Change picture" : "Upload picture"}
+              </span>
             </label>
 
             <input
@@ -126,12 +259,28 @@ export default function StudentProfile() {
               className="hidden-input"
               id="photo-input"
               type="file"
-              accept="image/*"
-              onChange={(event) => handlePhoto(event.target.files?.[0])}
+              accept="image/png,image/jpeg,image/webp"
+              disabled={!ready || uploading === "photo"}
+              onChange={(event) => {
+                handlePhoto(event.target.files?.[0]);
+                event.target.value = "";
+              }}
             />
 
+            {profile?.photoUrl && (
+              <p className="helper">
+                <button
+                  type="button"
+                  className="remove-btn"
+                  onClick={() => removeFile("photo")}
+                >
+                  Remove picture
+                </button>
+              </p>
+            )}
+
             <p className="helper">
-              JPG, PNG, or WEBP. Preview stays in this browser.
+              JPG, PNG, or WEBP, up to 2 MB. Saved to your account.
             </p>
           </section>
         </aside>
@@ -141,24 +290,57 @@ export default function StudentProfile() {
             <h2>Personal information</h2>
 
             <div className="profile-grid">
-              <Field label="Full name" value="Alex Morgan" />
-              <Field label="Gender" value="Not provided" />
-              <Field label="Student ID" value="231-XX-XXXX" />
-              <Field label="Email address" value="student@example.edu" />
+              <Field label="Full name" value={profile?.name ?? "Loading…"} />
+
+              <div className="field">
+                <span className="field-label">Gender</span>
+                <select
+                  style={inputStyle}
+                  value={gender}
+                  disabled={!ready}
+                  onChange={(event) => setGender(event.target.value)}
+                  aria-label="Gender"
+                >
+                  <option value="">Not provided</option>
+                  {GENDERS.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <Field
+                label="Student ID"
+                value={profile ? profile.universityId || "Not provided" : "Loading…"}
+              />
+              <Field label="Email address" value={profile?.email ?? "Loading…"} />
 
               <div className="field">
                 <span className="field-label">Contact number</span>
                 <div className="contact-line">
-                  <span className="field-value">
-                    {contactVisible ? "01700000000" : "••••••••••"}
-                  </span>
+                  {contactVisible ? (
+                    <input
+                      style={inputStyle}
+                      type="tel"
+                      value={phone}
+                      maxLength={20}
+                      placeholder="01712345678"
+                      onChange={(event) => setPhone(event.target.value)}
+                      aria-label="Contact number"
+                    />
+                  ) : (
+                    <span className="field-value">
+                      {phone ? "••••••••••" : "Not provided"}
+                    </span>
+                  )}
                   <button
                     type="button"
                     className="visibility-toggle"
                     onClick={() => setContactVisible((value) => !value)}
                     aria-pressed={contactVisible}
                   >
-                    {contactVisible ? "◎ Hide" : "◉ Show"}
+                    {contactVisible ? "◎ Hide" : "◉ Show / edit"}
                   </button>
                 </div>
               </div>
@@ -166,15 +348,18 @@ export default function StudentProfile() {
               <div className="field">
                 <span className="field-label">CGPA</span>
                 <div className="cgpa-value">
-                  <span className="field-value">3.78</span>
+                  <span className="field-value">
+                    {profile?.cgpa != null ? profile.cgpa.toFixed(2) : "—"}
+                  </span>
                   <span className="cgpa-badge">/ 4.00</span>
                 </div>
               </div>
             </div>
 
             <p className="helper left">
-              Sample profile information for the prototype. Real student data
-              will be connected later.
+              Name, student ID, email and CGPA come from your university
+              account. Gender, contact number and skills are saved when you
+              press Save profile.
             </p>
           </section>
 
@@ -187,7 +372,8 @@ export default function StudentProfile() {
             </div>
 
             <p className="subtitle">
-              Add skill tags or remove existing ones at any time.
+              Add skill tags or remove existing ones at any time. They are
+              filled in for you when you apply to a project.
             </p>
 
             <form className="skill-entry" onSubmit={addSkill}>
@@ -197,9 +383,10 @@ export default function StudentProfile() {
                 onChange={(event) => setSkillInput(event.target.value)}
                 placeholder="e.g. Python, UI/UX design, Data analysis"
                 maxLength={40}
+                disabled={!ready}
                 aria-label="New skill"
               />
-              <button className="primary-btn" type="submit">
+              <button className="primary-btn" type="submit" disabled={!ready}>
                 + Add skill
               </button>
             </form>
@@ -239,9 +426,13 @@ export default function StudentProfile() {
 
             <label className="dropzone cv-dropzone" htmlFor="cv-input">
               <div className="file-symbol">↥</div>
-              <strong>Choose your CV or portfolio</strong>
-              <span>PDF, DOC, DOCX, PPT, or ZIP</span>
-              <span className="upload-btn">Upload file</span>
+              <strong>
+                {uploading === "cv" ? "Uploading…" : "Choose your CV or portfolio"}
+              </strong>
+              <span>PDF, DOC, DOCX, PPT, PPTX, ZIP or TXT, up to 10 MB</span>
+              <span className="upload-btn">
+                {profile?.cv ? "Replace file" : "Upload file"}
+              </span>
             </label>
 
             <input
@@ -250,28 +441,31 @@ export default function StudentProfile() {
               id="cv-input"
               type="file"
               accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.txt"
-              onChange={(event) => handleCv(event.target.files?.[0])}
+              disabled={!ready || uploading === "cv"}
+              onChange={(event) => {
+                handleCv(event.target.files?.[0]);
+                event.target.value = "";
+              }}
             />
 
-            {cv && (
+            {profile?.cv && (
               <div className="file-selected">
                 <div className="file-symbol">▤</div>
                 <div className="file-meta">
-                  <strong>{cv.name}</strong>
-                  <span>
-                    {cv.size < 1048576
-                      ? `${Math.max(1, Math.round(cv.size / 1024))} KB`
-                      : `${(cv.size / 1048576).toFixed(2)} MB`}
-                  </span>
+                  <strong>{profile.cv.name}</strong>
+                  <span>{formatSize(profile.cv.size)}</span>
                 </div>
+                <a
+                  className="secondary-btn"
+                  style={{ textDecoration: "none" }}
+                  href="/api/profile/file?kind=cv"
+                >
+                  Download
+                </a>
                 <button
                   type="button"
                   className="remove-btn"
-                  onClick={() => {
-                    setCv(null);
-                    if (cvRef.current) cvRef.current.value = "";
-                    showNotice("Selected file removed.");
-                  }}
+                  onClick={() => removeFile("cv")}
                 >
                   Remove
                 </button>
@@ -279,25 +473,26 @@ export default function StudentProfile() {
             )}
 
             <p className="helper left">
-              The selected file is only shown as a local preview. It is not
-              uploaded to a server.
+              Your file is saved to your account. Faculty can download it only if you apply to one of their projects.
             </p>
           </section>
 
           <div className="save-row">
-            <button type="button" className="secondary-btn" onClick={resetDemo}>
-              Reset demo
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={discardChanges}
+              disabled={!ready || saving}
+            >
+              Discard changes
             </button>
             <button
               type="button"
               className="primary-btn"
-              onClick={() =>
-                showNotice(
-                  "Profile preview is ready. Saving requires a backend."
-                )
-              }
+              onClick={saveProfile}
+              disabled={!ready || saving}
             >
-              Save profile
+              {saving ? "Saving…" : "Save profile"}
             </button>
           </div>
         </div>
@@ -725,6 +920,18 @@ export default function StudentProfile() {
             align-items: flex-start;
             flex-wrap: wrap;
           }
+        }
+
+        .student-profile-page button:disabled,
+        .student-profile-page .primary-btn:disabled,
+        .student-profile-page .secondary-btn:disabled {
+          opacity: 0.55;
+          cursor: not-allowed;
+        }
+
+        .student-profile-page .file-selected .secondary-btn,
+        .student-profile-page .file-selected .remove-btn {
+          flex-shrink: 0;
         }
       `}</style>
     </main>

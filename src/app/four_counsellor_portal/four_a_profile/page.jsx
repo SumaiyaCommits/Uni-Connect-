@@ -3,17 +3,37 @@
 import { useEffect, useRef, useState } from "react";
 import "./counsellor-profile.css";
 
-const CONTACT_NUMBER = "01700000000";
-const DEFAULT_PHOTO_TITLE = "Drop your photo here";
+const GENDERS = ["Female", "Male", "Other", "Prefer not to say"];
+const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+
+const inputStyle = {
+  width: "100%",
+  height: 40,
+  padding: "0 10px",
+  border: "1px solid #d8e2ef",
+  borderRadius: 10,
+  background: "#fbfdff",
+  color: "#172b4d",
+  font: "inherit",
+};
+
+const disabledStyle = { opacity: 0.55, cursor: "not-allowed" };
 
 export default function CounsellorProfilePage() {
-  const [photo, setPhoto] = useState(null); // data URL of the chosen picture
-  const [photoTitle, setPhotoTitle] = useState(DEFAULT_PHOTO_TITLE);
-  const [dragOver, setDragOver] = useState(false);
+  // `profile` is what is saved in the database. The fields below are the
+  // edits on screen, which are saved when "Save profile" is pressed.
+  const [profile, setProfile] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [gender, setGender] = useState("");
+  const [phone, setPhone] = useState("");
   const [contactVisible, setContactVisible] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [notice, setNotice] = useState("");
   const noticeTimer = useRef(null);
   const photoInput = useRef(null);
+  const ready = Boolean(profile);
 
   useEffect(() => () => clearTimeout(noticeTimer.current), []);
 
@@ -23,34 +43,134 @@ export default function CounsellorProfilePage() {
     noticeTimer.current = setTimeout(() => setNotice(""), 3000);
   }
 
+  // Copies a saved profile into the editable fields.
+  function fillForm(saved) {
+    setProfile(saved);
+    setGender(saved.gender);
+    setPhone(saved.phone);
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const response = await fetch("/api/profile");
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not load your profile.");
+        if (!cancelled) fillForm(data.profile);
+      } catch (error) {
+        if (!cancelled) setLoadError(error.message || "Could not load your profile.");
+      }
+    }
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function saveProfile() {
+    if (!profile || saving) return;
+    setSaving(true);
+
+    try {
+      const response = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gender, phone }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        showNotice(data.error || "Could not save your profile.");
+        return;
+      }
+
+      fillForm(data.profile);
+      showNotice("Profile saved.");
+    } catch {
+      showNotice("Something went wrong. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function discardChanges() {
+    if (!profile) return;
+    fillForm(profile);
+    setContactVisible(false);
+    showNotice("Changes discarded.");
+  }
+
+  // The picture is saved as soon as it is chosen.
+  async function uploadPhoto(file) {
+    setUploading(true);
+
+    try {
+      const form = new FormData();
+      form.append("kind", "photo");
+      form.append("file", file);
+
+      const response = await fetch("/api/profile/file", {
+        method: "POST",
+        body: form,
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        showNotice(data.error || "Upload failed.");
+        return;
+      }
+
+      setProfile(data.profile); // keeps any unsaved edits in the form
+      showNotice("Profile picture saved.");
+    } catch {
+      showNotice("Something went wrong. Please try again.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function removePhoto() {
+    try {
+      const response = await fetch("/api/profile/file?kind=photo", {
+        method: "DELETE",
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        showNotice(data.error || "Could not remove the picture.");
+        return;
+      }
+
+      setProfile(data.profile);
+      showNotice("Profile picture removed.");
+    } catch {
+      showNotice("Something went wrong. Please try again.");
+    }
+  }
+
   function handlePhoto(file) {
     if (!file) return;
+
     if (!file.type.startsWith("image/")) {
       showNotice("Please choose an image file.");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setPhoto(reader.result);
-      setPhotoTitle(file.name);
-      showNotice("Profile picture preview updated in this browser.");
-    };
-    reader.readAsDataURL(file);
+    if (file.size > MAX_PHOTO_BYTES) {
+      showNotice("That picture is larger than 2 MB.");
+      return;
+    }
+
+    uploadPhoto(file);
   }
 
   function handleDrop(event) {
     event.preventDefault();
     setDragOver(false);
     const file = event.dataTransfer.files[0];
-    if (file) handlePhoto(file);
-  }
-
-  function resetDemo() {
-    if (photoInput.current) photoInput.current.value = "";
-    setPhoto(null);
-    setPhotoTitle(DEFAULT_PHOTO_TITLE);
-    setContactVisible(false);
-    showNotice("Counsellor profile demo reset.");
+    if (file && ready) handlePhoto(file);
   }
 
   return (
@@ -62,6 +182,9 @@ export default function CounsellorProfilePage() {
           Share your academic background and contact information with the
           uni-connect community.
         </p>
+        {loadError && (
+          <p style={{ color: "#be123c", fontWeight: 650 }}>{loadError}</p>
+        )}
       </section>
 
       <div className="cp-profile-layout">
@@ -99,28 +222,53 @@ export default function CounsellorProfilePage() {
               }}
             >
               <div className="cp-avatar">
-                {photo ? (
+                {profile?.photoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={photo} alt="Selected profile picture preview" />
+                  <img src={profile.photoUrl} alt="Your profile picture" />
                 ) : (
-                  <span>AM</span>
+                  <span>{profile?.initials || "CO"}</span>
                 )}
               </div>
-              <strong>{photoTitle}</strong>
+              <strong>
+                {uploading
+                  ? "Uploading…"
+                  : profile?.photoUrl
+                    ? "Your picture"
+                    : "Drop your photo here"}
+              </strong>
               <span>or choose a picture from your device</span>
-              <span className="cp-upload-btn">Upload picture</span>
+              <span className="cp-upload-btn">
+                {profile?.photoUrl ? "Change picture" : "Upload picture"}
+              </span>
             </label>
 
             <input
               className="cp-hidden-input"
               type="file"
               id="photo-input"
-              accept="image/*"
+              accept="image/png,image/jpeg,image/webp"
               ref={photoInput}
-              onChange={(e) => handlePhoto(e.target.files[0])}
+              disabled={!ready || uploading}
+              onChange={(e) => {
+                handlePhoto(e.target.files[0]);
+                e.target.value = "";
+              }}
             />
+
+            {profile?.photoUrl && (
+              <p className="cp-helper">
+                <button
+                  className="cp-secondary-btn"
+                  type="button"
+                  onClick={removePhoto}
+                >
+                  Remove picture
+                </button>
+              </p>
+            )}
+
             <p className="cp-helper">
-              JPG, PNG, or WEBP · Preview stays in this browser.
+              JPG, PNG, or WEBP, up to 2 MB · Saved to your account.
             </p>
           </section>
         </aside>
@@ -134,36 +282,66 @@ export default function CounsellorProfilePage() {
             <div className="cp-profile-grid">
               <div className="cp-field">
                 <span className="cp-field-label">Full name</span>
-                <div className="cp-field-value">Alex Morgan</div>
+                <div className="cp-field-value">
+                  {profile?.name ?? "Loading…"}
+                </div>
               </div>
+
               <div className="cp-field">
                 <span className="cp-field-label">Gender</span>
-                <div className="cp-field-value">Not provided</div>
+                <select
+                  style={inputStyle}
+                  value={gender}
+                  disabled={!ready}
+                  onChange={(e) => setGender(e.target.value)}
+                  aria-label="Gender"
+                >
+                  <option value="">Not provided</option>
+                  {GENDERS.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
               </div>
+
               <div className="cp-field">
                 <span className="cp-field-label">Counsellor Initial</span>
-                <div className="cp-field-value">AM</div>
+                <div className="cp-field-value">{profile?.initials ?? "…"}</div>
               </div>
+
               <div className="cp-field">
                 <span className="cp-field-label">Email address</span>
-                <div className="cp-field-value">Counsellor@example.edu</div>
-              </div>
-              <div className="cp-field">
-                <span className="cp-field-label">Department</span>
                 <div className="cp-field-value">
-                  Computer Science &amp; Engineering
+                  {profile?.email ?? "Loading…"}
                 </div>
-                <p className="cp-field-description">
-                  Teaching, research, and academic advising within the
-                  department.
-                </p>
               </div>
+
+              <div className="cp-field">
+                <span className="cp-field-label">Specialty</span>
+                <div className="cp-field-value">
+                  {profile ? profile.specialty || "Not provided" : "Loading…"}
+                </div>
+              </div>
+
               <div className="cp-field">
                 <span className="cp-field-label">Contact number</span>
                 <div className="cp-contact-line">
-                  <span className="cp-field-value">
-                    {contactVisible ? CONTACT_NUMBER : "••••••••••"}
-                  </span>
+                  {contactVisible ? (
+                    <input
+                      style={inputStyle}
+                      type="tel"
+                      value={phone}
+                      maxLength={20}
+                      placeholder="01712345678"
+                      onChange={(e) => setPhone(e.target.value)}
+                      aria-label="Contact number"
+                    />
+                  ) : (
+                    <span className="cp-field-value">
+                      {phone ? "••••••••••" : "Not provided"}
+                    </span>
+                  )}
                   <button
                     className="cp-visibility-toggle"
                     type="button"
@@ -171,19 +349,27 @@ export default function CounsellorProfilePage() {
                     onClick={() => setContactVisible((v) => !v)}
                   >
                     <span>{contactVisible ? "◎" : "◉"}</span>
-                    <span>{contactVisible ? "Hide" : "Show"}</span>
+                    <span>{contactVisible ? "Hide" : "Show / edit"}</span>
                   </button>
                 </div>
               </div>
+
               <div className="cp-field">
                 <span className="cp-field-label">Office hours</span>
-                <div className="cp-field-value">Sun–Thu, 10:00 AM–12:00 PM</div>
+                <div className="cp-field-value">
+                  {profile ? profile.officeHours || "Not set" : "Loading…"}
+                </div>
+                <p className="cp-field-description">
+                  This comes from your counselling schedule, which students
+                  use to book sessions.
+                </p>
               </div>
             </div>
 
             <p className="cp-helper" style={{ textAlign: "left", marginTop: 14 }}>
-              Sample profile information for the prototype. Counsellor account
-              data can be connected later.
+              Name, initial, email, specialty and office hours come from your
+              university account. Gender and contact number are saved when you
+              press Save profile.
             </p>
           </section>
 
@@ -191,20 +377,20 @@ export default function CounsellorProfilePage() {
             <button
               className="cp-secondary-btn"
               type="button"
-              onClick={resetDemo}
+              onClick={discardChanges}
+              disabled={!ready || saving}
+              style={!ready || saving ? disabledStyle : undefined}
             >
-              Reset demo
+              Discard changes
             </button>
             <button
               className="cp-primary-btn"
               type="button"
-              onClick={() =>
-                showNotice(
-                  "Profile preview is ready. Saving to an account requires a backend."
-                )
-              }
+              onClick={saveProfile}
+              disabled={!ready || saving}
+              style={!ready || saving ? disabledStyle : undefined}
             >
-              Save profile
+              {saving ? "Saving…" : "Save profile"}
             </button>
           </div>
         </div>

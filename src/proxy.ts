@@ -20,8 +20,8 @@ export async function proxy(request: NextRequest) {
     );
     const role = session?.role ?? null;
 
-    // Logged-in users do not need the login page.
-    if (pathname === "/one_login_page") {
+    // Logged-in users do not need the login or sign-up page.
+    if (pathname === "/one_login_page" || pathname === "/one_register_page") {
         if (role) {
             return NextResponse.redirect(new URL(PORTAL_PATH[role], request.url));
         }
@@ -49,6 +49,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
     matcher: [
         "/one_login_page",
+        "/one_register_page",
         "/two_student_portal/:path*",
         "/three_faculty_portal/:path*",
         "/four_counsellor_portal/:path*",

@@ -7,3 +7,10 @@ export function getMaterialsBucket() {
     if (!db) throw new Error("Database is not connected.");
     return new mongoose.mongo.GridFSBucket(db, { bucketName: "materials" });
 }
+
+// Profile pictures and student CVs.
+export function getProfileBucket() {
+    const db = mongoose.connection.db;
+    if (!db) throw new Error("Database is not connected.");
+    return new mongoose.mongo.GridFSBucket(db, { bucketName: "profiles" });
+}

@@ -48,14 +48,22 @@ export default function SiteNav({ portalHref }: { portalHref: string | null }) {
             </a>
           </>
         ) : (
-          <a
-            className={
-              pathname === "/one_login_page" ? "uc-login uc-active" : "uc-login"
-            }
-            href="/one_login_page"
-          >
-            Login
-          </a>
+          <>
+            <a
+              className={pathname === "/one_register_page" ? "uc-active" : ""}
+              href="/one_register_page"
+            >
+              Sign up
+            </a>
+            <a
+              className={
+                pathname === "/one_login_page" ? "uc-login uc-active" : "uc-login"
+              }
+              href="/one_login_page"
+            >
+              Login
+            </a>
+          </>
         )}
       </nav>
     </header>

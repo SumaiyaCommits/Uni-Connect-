@@ -78,6 +78,14 @@ export async function GET() {
                         id: String(a._id),
                         projectId: String(a.project),
                         project: projectById.get(String(a.project))?.title ?? "Project",
+                        studentId: String(a.student),
+                        photoUrl: student?.photoFileId
+                            ? `/api/profile/file?kind=photo&u=${String(a.student)}&v=${String(student.photoFileId)}`
+                            : "",
+                        cv:
+                            student?.cvFileId && student.cvName
+                                ? { name: student.cvName, size: student.cvSize ?? 0 }
+                                : null,
                         name: student?.name ?? "Unknown student",
                         email: student?.email ?? "",
                         year: student?.department ?? "",
