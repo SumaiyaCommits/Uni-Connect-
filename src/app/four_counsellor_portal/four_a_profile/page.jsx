@@ -367,9 +367,9 @@ export default function CounsellorProfilePage() {
             </div>
 
             <p className="cp-helper" style={{ textAlign: "left", marginTop: 14 }}>
-              Name, initial, email, specialty and office hours come from your
-              university account. Gender and contact number are saved when you
-              press Save profile.
+              Change your name, email, specialty, office hours and password in{" "}
+              <a href="/four_counsellor_portal/four_b_account" style={{ color: "#1d4ed8", fontWeight: 650 }}>Account settings</a>. Gender and
+              contact number are saved when you press Save profile.
             </p>
           </section>
 

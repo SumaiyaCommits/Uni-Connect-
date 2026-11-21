@@ -26,6 +26,13 @@ export default function CounsellorPortalLayout({
             >
               Counsellor Profile
             </a>
+
+            <a
+              className="text-sm text-gray-800 hover:text-blue-700"
+              href="/four_counsellor_portal/four_b_account"
+            >
+              Account
+            </a>
           </div>
         </nav>
       </header>

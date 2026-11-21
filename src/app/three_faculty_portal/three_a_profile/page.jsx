@@ -402,9 +402,10 @@ export default function FacultyProfilePage() {
               </div>
 
               <p className="fprof-helper fprof-info-note">
-                Name, initial, email and department come from your university
-                account. Gender, contact number and office hours are saved
-                when you press Save profile.
+                Change your name, email, department and password in{" "}
+                <a href="/three_faculty_portal/three_e_account" style={{ color: "#1d4ed8", fontWeight: 650 }}>Account settings</a>. Gender,
+                contact number and office hours are saved when you press Save
+                profile.
               </p>
             </section>
 

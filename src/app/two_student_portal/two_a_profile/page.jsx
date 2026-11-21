@@ -357,9 +357,9 @@ export default function StudentProfile() {
             </div>
 
             <p className="helper left">
-              Name, student ID, email and CGPA come from your university
-              account. Gender, contact number and skills are saved when you
-              press Save profile.
+              Change your name, student ID, email, CGPA and password in{" "}
+              <a href="/two_student_portal/two_e_account" style={{ color: "#1d4ed8", fontWeight: 650 }}>Account settings</a>. Gender,
+              contact number and skills are saved when you press Save profile.
             </p>
           </section>
 

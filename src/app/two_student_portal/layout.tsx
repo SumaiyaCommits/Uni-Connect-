@@ -40,12 +40,19 @@ export default function StudentPortalLayout({
             >
               Student Counselling
             </a>
-            
-             <a
+
+            <a
               className="text-sm text-gray-800 hover:text-blue-700"
               href="/two_student_portal/student-materials"
             >
               Course Materials
+            </a>
+
+            <a
+              className="text-sm text-gray-800 hover:text-blue-700"
+              href="/two_student_portal/two_e_account"
+            >
+              Account
             </a>
           </div>
         </nav>

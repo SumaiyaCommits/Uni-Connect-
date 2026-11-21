@@ -1,16 +1,15 @@
-// Rules for creating an account. No database imports, so pages and the API can share them.
+// Rules for creating an account and for editing account details. No database
+// imports, so pages and the API can share them.
 import { isRole, type Role } from "./auth";
 import { SLOT_MINUTES, toMinutes } from "./counselling";
 
 export const MIN_PASSWORD = 8;
 export const MAX_PASSWORD = 72; // bcrypt only reads the first 72 bytes
 
-export type Registration = {
-    role: Role;
+// The details a person can edit later in Account settings. Only the fields
+// that belong to their role are present.
+export type Details = {
     name: string;
-    email: string;
-    password: string;
-    inviteCode: string;
     // Student
     universityId?: string;
     department?: string;
@@ -22,6 +21,13 @@ export type Registration = {
     officeEnd?: string;
 };
 
+export type Registration = Details & {
+    role: Role;
+    email: string;
+    password: string;
+    inviteCode: string;
+};
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const STUDENT_ID_PATTERN = /^[A-Za-z0-9-]{1,20}$/;
@@ -30,44 +36,43 @@ function text(value: unknown) {
     return typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
 }
 
-// Checks the sign-up form. Only the fields that belong to the chosen role are kept.
-export function parseRegistration(body: Record<string, unknown>): {
-    value?: Registration;
-    error?: string;
-} {
-    const role = body.role;
-    if (!isRole(role)) {
-        return { error: "Please choose whether you are a student, faculty member or counsellor." };
-    }
+type Checked<T> = { value?: T; error?: string };
 
+export function parseName(body: Record<string, unknown>): Checked<string> {
     const name = text(body.name);
     if (name.length < 2 || name.length > 80 || !/\p{L}/u.test(name)) {
         return { error: "Please enter your full name (2 to 80 characters)." };
     }
+    return { value: name };
+}
 
-    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+// Returns the cleaned, lower-case email, or an error message.
+export function parseEmail(value: unknown): Checked<string> {
+    const email = typeof value === "string" ? value.trim().toLowerCase() : "";
     if (email.length > 120 || !EMAIL_PATTERN.test(email)) {
         return { error: "Please enter a valid email address." };
     }
+    return { value: email };
+}
 
-    const password = typeof body.password === "string" ? body.password : "";
+// Returns an error message when a new password is not acceptable, otherwise null.
+export function passwordProblem(password: string): string | null {
     if (password.length < MIN_PASSWORD) {
-        return { error: `Your password must be at least ${MIN_PASSWORD} characters.` };
+        return `Your password must be at least ${MIN_PASSWORD} characters.`;
     }
     if (new TextEncoder().encode(password).length > MAX_PASSWORD) {
-        return { error: `Your password is too long (${MAX_PASSWORD} bytes at most).` };
+        return `Your password is too long (${MAX_PASSWORD} bytes at most).`;
     }
-    if (body.confirmPassword !== undefined && body.confirmPassword !== password) {
-        return { error: "The two passwords do not match." };
-    }
+    return null;
+}
 
-    const value: Registration = {
-        role,
-        name,
-        email,
-        password,
-        inviteCode: typeof body.inviteCode === "string" ? body.inviteCode.trim() : "",
-    };
+// The fields that depend on the role. Kept apart so sign-up and Account
+// settings use exactly the same rules.
+export function parseRoleFields(
+    role: Role,
+    body: Record<string, unknown>
+): Checked<Omit<Details, "name">> {
+    const value: Omit<Details, "name"> = {};
 
     if (role === "student") {
         const universityId = text(body.universityId);
@@ -131,4 +136,56 @@ export function parseRegistration(body: Record<string, unknown>): {
     }
 
     return { value };
+}
+
+// Checks the details form in Account settings (name plus the role's own fields).
+export function parseDetails(
+    role: Role,
+    body: Record<string, unknown>
+): Checked<Details> {
+    const name = parseName(body);
+    if (name.error !== undefined) return { error: name.error };
+
+    const fields = parseRoleFields(role, body);
+    if (fields.error !== undefined) return { error: fields.error };
+
+    return { value: { name: name.value as string, ...fields.value } };
+}
+
+// Checks the sign-up form. Only the fields that belong to the chosen role are kept.
+export function parseRegistration(body: Record<string, unknown>): {
+    value?: Registration;
+    error?: string;
+} {
+    const role = body.role;
+    if (!isRole(role)) {
+        return { error: "Please choose whether you are a student, faculty member or counsellor." };
+    }
+
+    const name = parseName(body);
+    if (name.error !== undefined) return { error: name.error };
+
+    const email = parseEmail(body.email);
+    if (email.error !== undefined) return { error: email.error };
+
+    const password = typeof body.password === "string" ? body.password : "";
+    const problem = passwordProblem(password);
+    if (problem) return { error: problem };
+    if (body.confirmPassword !== undefined && body.confirmPassword !== password) {
+        return { error: "The two passwords do not match." };
+    }
+
+    const fields = parseRoleFields(role, body);
+    if (fields.error !== undefined) return { error: fields.error };
+
+    return {
+        value: {
+            role,
+            name: name.value as string,
+            email: email.value as string,
+            password,
+            inviteCode: typeof body.inviteCode === "string" ? body.inviteCode.trim() : "",
+            ...fields.value,
+        },
+    };
 }
