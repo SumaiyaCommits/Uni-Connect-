@@ -2,8 +2,11 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { connectDB } from "../../../lib/mongodb";
 import { getSession } from "../../../lib/session";
+import { notify } from "../../../lib/notify";
+import { describeSlot } from "../../../lib/notifications";
 import {
     generateSlots,
+    summariseRatings,
     upcomingDates,
     weekdayOf,
 } from "../../../lib/counselling";
@@ -37,6 +40,9 @@ export async function GET() {
                     end: a.end,
                     status: a.status,
                     counsellorName: names.get(String(a.counsellor)) ?? "Counsellor",
+                    note: a.note ?? "",
+                    rating: a.rating ?? null,
+                    feedback: a.feedback ?? "",
                 })),
             });
         }
@@ -51,6 +57,10 @@ export async function GET() {
             const byId = new Map(students.map((s) => [String(s._id), s]));
 
             return NextResponse.json({
+                // Only approved sessions count towards the average.
+                ratingSummary: summariseRatings(
+                    requests.filter((a) => a.status === "Approved").map((a) => a.rating)
+                ),
                 appointments: requests.map((a) => {
                     const s = byId.get(String(a.student));
                     return {
@@ -59,6 +69,9 @@ export async function GET() {
                         start: a.start,
                         end: a.end,
                         status: a.status,
+                        note: a.note ?? "",
+                        rating: a.rating ?? null,
+                        feedback: a.feedback ?? "",
                         name: s?.name ?? "Unknown student",
                         studentId: s?.universityId ?? "—",
                         department: s?.department ?? "—",
@@ -109,6 +122,7 @@ export async function POST(request: Request) {
         const counsellor = await User.findOne({
             _id: counsellorId,
             role: "counsellor",
+            approved: { $ne: false },
         }).lean();
         if (!counsellor || !counsellor.officeStart || !counsellor.officeEnd) {
             return NextResponse.json({ error: "Counsellor not found." }, { status: 404 });
@@ -148,6 +162,13 @@ export async function POST(request: Request) {
             end: slot.end,
             status: "Pending",
             active: true,
+        });
+
+        await notify(counsellor._id, {
+            type: "booking",
+            title: "New counselling request",
+            message: `${session.name || "A student"} requested a session on ${describeSlot(date, slot.start)}.`,
+            link: "/four_counsellor_portal",
         });
 
         return NextResponse.json(

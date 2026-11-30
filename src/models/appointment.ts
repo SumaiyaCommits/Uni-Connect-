@@ -1,5 +1,5 @@
 import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
-import { STATUSES } from "../lib/counselling";
+import { MAX_FEEDBACK_LENGTH, MAX_NOTE_LENGTH, STATUSES } from "../lib/counselling";
 
 const appointmentSchema = new Schema(
     {
@@ -11,6 +11,11 @@ const appointmentSchema = new Schema(
         status: { type: String, enum: STATUSES, default: "Pending" },
         // true while the booking holds its slot; false once it is rejected.
         active: { type: Boolean, default: true },
+        // Written by the counsellor for the student (approved sessions only).
+        note: { type: String, default: "", trim: true, maxlength: MAX_NOTE_LENGTH },
+        // Given by the student after an approved session. No rating yet = field is absent.
+        rating: { type: Number, min: 1, max: 5 },
+        feedback: { type: String, default: "", trim: true, maxlength: MAX_FEEDBACK_LENGTH },
     },
     { timestamps: true }
 );

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { connectDB } from "../../../lib/mongodb";
 import User from "../../../models/User";
+import { PENDING_MESSAGE, isApproved } from "../../../lib/admin";
 import {
     PORTAL_PATH,
     SESSION_COOKIE,
@@ -38,6 +39,11 @@ export async function POST(request: Request) {
                 { error: "Incorrect email or password." },
                 { status: 401 }
             );
+        }
+
+        // Right password, but a faculty or counsellor account an admin has not approved yet.
+        if (!isApproved(user)) {
+            return NextResponse.json({ error: PENDING_MESSAGE, pending: true }, { status: 403 });
         }
 
         const token = await createSessionToken({

@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { connectDB } from "../../../lib/mongodb";
 import {
@@ -8,23 +7,13 @@ import {
     SESSION_MAX_AGE,
     createSessionToken,
 } from "../../../lib/auth";
+import { PENDING_MESSAGE, needsApproval } from "../../../lib/admin";
 import { initialsOf } from "../../../lib/counselling";
+import { notify } from "../../../lib/notify";
 import { parseRegistration } from "../../../lib/register";
 import User from "../../../models/User";
 
 export const runtime = "nodejs";
-
-// Faculty and counsellors need the invite code set in .env. Students sign up freely.
-const INVITE_CODE_ENV = {
-    faculty: "FACULTY_INVITE_CODE",
-    counsellor: "COUNSELLOR_INVITE_CODE",
-} as const;
-
-function sameCode(given: string, expected: string) {
-    const a = Buffer.from(given);
-    const b = Buffer.from(expected);
-    return a.length === b.length && timingSafeEqual(a, b);
-}
 
 export async function POST(request: Request) {
     let body: Record<string, unknown> = {};
@@ -37,22 +26,6 @@ export async function POST(request: Request) {
     const { value, error } = parseRegistration(body);
     if (!value) {
         return NextResponse.json({ error }, { status: 400 });
-    }
-
-    if (value.role === "faculty" || value.role === "counsellor") {
-        const label = value.role === "faculty" ? "Faculty" : "Counsellor";
-        const expected = process.env[INVITE_CODE_ENV[value.role]]?.trim();
-
-        // Closed on purpose when no code is set, so a missing setting never opens sign-up.
-        if (!expected) {
-            return NextResponse.json(
-                { error: `${label} sign-up is not open yet. The invite code has not been set on the server.` },
-                { status: 403 }
-            );
-        }
-        if (!sameCode(value.inviteCode, expected)) {
-            return NextResponse.json({ error: "That invite code is not valid." }, { status: 403 });
-        }
     }
 
     try {
@@ -82,6 +55,8 @@ export async function POST(request: Request) {
             email: value.email,
             passwordHash,
             role: value.role,
+            // Faculty and counsellors cannot log in until an admin approves them.
+            ...(needsApproval(value.role) && { approved: false }),
             ...(value.role === "student" && {
                 universityId: value.universityId,
                 department: value.department,
@@ -97,7 +72,30 @@ export async function POST(request: Request) {
             }),
         });
 
-        // Log the new user straight in, the same way the login route does.
+        if (needsApproval(value.role)) {
+            // Tell every admin there is someone to review. If this fails the account
+            // is still created (admins also see it on their dashboard).
+            try {
+                const admins = await User.find({ role: "admin" }).select("_id").lean();
+                const label = value.role === "faculty" ? "faculty" : "counsellor";
+                await Promise.all(
+                    admins.map((admin) =>
+                        notify(admin._id, {
+                            type: "account",
+                            title: "New account to approve",
+                            message: `${user.name} signed up as ${label} and is waiting for approval.`,
+                            link: "/five_admin_portal",
+                            skipIfUnread: true,
+                        })
+                    )
+                );
+            } catch (notifyError) {
+                console.warn("Could not notify the admins:", notifyError);
+            }
+            return NextResponse.json({ role: user.role, pending: true, message: PENDING_MESSAGE }, { status: 201 });
+        }
+
+        // Students are logged straight in, the same way the login route does.
         const token = await createSessionToken({
             userId: user._id.toString(),
             role: user.role,

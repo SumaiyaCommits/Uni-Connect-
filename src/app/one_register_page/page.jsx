@@ -36,7 +36,6 @@ export default function RegisterPage() {
         email: "",
         password: "",
         confirmPassword: "",
-        inviteCode: "",
         universityId: "",
         department: "",
         cgpa: "",
@@ -48,6 +47,8 @@ export default function RegisterPage() {
     const [showPasswords, setShowPasswords] = useState(false);
     const [message, setMessage] = useState("");
     const [loading, setLoading] = useState(false);
+    // Set after faculty and counsellor sign-ups: the account exists but waits for an admin.
+    const [pending, setPending] = useState("");
 
     function setField(name, value) {
         setForm((previous) => ({ ...previous, [name]: value }));
@@ -90,12 +91,43 @@ export default function RegisterPage() {
                 return;
             }
 
+            if (data.pending) {
+                setPending(data.message || "Your account is waiting for an admin to approve it.");
+                setLoading(false);
+                return;
+            }
+
             // Full page load so the top bar picks up the new login cookie.
             window.location.href = data.redirect;
         } catch {
             setMessage("Something went wrong. Please try again.");
             setLoading(false);
         }
+    }
+
+    if (pending) {
+        return (
+            <main className="login-main">
+                <section
+                    className="login-card"
+                    style={{ width: "min(100%, 560px)" }}
+                    aria-labelledby="pending-title"
+                >
+                    <div className="login-eyebrow">Almost there</div>
+                    <h1 id="pending-title">Waiting for approval</h1>
+                    <p className="login-subtitle" role="status">
+                        {pending}
+                    </p>
+                    <a
+                        className="login-submit-btn"
+                        href="/one_login_page"
+                        style={{ display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none", boxSizing: "border-box" }}
+                    >
+                        Back to login
+                    </a>
+                </section>
+            </main>
+        );
     }
 
     return (
@@ -362,22 +394,10 @@ export default function RegisterPage() {
                     </div>
 
                     {role !== "student" && (
-                        <div className="login-field">
-                            <label htmlFor="inviteCode">Invite code</label>
-                            <input
-                                id="inviteCode"
-                                type="text"
-                                autoComplete="off"
-                                placeholder="Invite code"
-                                value={form.inviteCode}
-                                onChange={(event) => setField("inviteCode", event.target.value)}
-                                required
-                            />
-                            <p style={hintStyle}>
-                                {role === "faculty" ? "Faculty" : "Counsellor"} accounts need an invite
-                                code. Ask your department or the project team for it.
-                            </p>
-                        </div>
+                        <p style={hintStyle}>
+                            {role === "faculty" ? "Faculty" : "Counsellor"} accounts are checked by an admin.
+                            You will be able to log in once yours is approved.
+                        </p>
                     )}
 
                     <button className="login-submit-btn" type="submit" disabled={loading}>

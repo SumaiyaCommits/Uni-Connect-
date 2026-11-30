@@ -11,9 +11,12 @@ const userSchema = new Schema(
             trim: true,
         },
         passwordHash: { type: String, required: true },
+        // Faculty and counsellor sign-ups start with approved: false until an admin
+        // approves them. Accounts without this field (older ones, students) count as approved.
+        approved: { type: Boolean },
         role: {
             type: String,
-            enum: ["student", "faculty", "counsellor"],
+            enum: ["student", "faculty", "counsellor", "admin"],
             required: true,
         },
         department: { type: String, trim: true },

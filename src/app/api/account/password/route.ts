@@ -4,6 +4,7 @@ import { connectDB } from "../../../../lib/mongodb";
 import { getSession } from "../../../../lib/session";
 import { parsePasswordChange } from "../../../../lib/account";
 import User from "../../../../models/User";
+import PasswordReset from "../../../../models/PasswordReset";
 
 export const runtime = "nodejs";
 
@@ -41,6 +42,8 @@ export async function POST(request: Request) {
 
         const passwordHash = await bcrypt.hash(value.newPassword, 10);
         await User.updateOne({ _id: user._id }, { $set: { passwordHash } });
+        // Any "forgot password" link sent earlier must stop working.
+        await PasswordReset.deleteMany({ user: user._id });
 
         return NextResponse.json({ ok: true });
     } catch (err) {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { connectDB } from "../../../lib/mongodb";
 import { getSession } from "../../../lib/session";
+import { notify } from "../../../lib/notify";
 import { initialsOf } from "../../../lib/counselling";
 import {
     MAX_STATEMENT,
@@ -178,6 +179,13 @@ export async function POST(request: Request) {
             skills: parsed.skills,
             matchPercent: matchPercent(parsed.skills, project.requiredSkills ?? []),
             status: "Pending",
+        });
+
+        await notify(project.faculty, {
+            type: "application",
+            title: "New application",
+            message: `${student?.name ?? session.name} applied to "${project.title}".`,
+            link: "/three_faculty_portal/three_c_review_applications",
         });
 
         return NextResponse.json(

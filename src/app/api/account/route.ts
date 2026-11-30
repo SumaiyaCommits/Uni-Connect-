@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import type mongoose from "mongoose";
 import { connectDB } from "../../../lib/mongodb";
 import { getSession } from "../../../lib/session";
 import {
@@ -11,12 +10,8 @@ import {
 import { initialsOf } from "../../../lib/counselling";
 import { parseDetails } from "../../../lib/register";
 import { buildAccount, parseDeleteRequest } from "../../../lib/account";
-import { getMaterialsBucket, getProfileBucket } from "../../../lib/gridfs";
+import { deleteUserAndData } from "../../../lib/deleteAccount";
 import User from "../../../models/User";
-import Project from "../../../models/Project";
-import Application from "../../../models/Application";
-import Appointment from "../../../models/appointment";
-import Material from "../../../models/Material";
 
 export const runtime = "nodejs";
 
@@ -118,20 +113,6 @@ export async function PATCH(request: Request) {
     }
 }
 
-// A file that is already gone is fine; anything else is logged and skipped so
-// one bad file cannot stop the rest of the clean-up.
-async function removeFile(
-    bucket: mongoose.mongo.GridFSBucket,
-    id: mongoose.Types.ObjectId | null | undefined
-) {
-    if (!id) return;
-    try {
-        await bucket.delete(id);
-    } catch (err) {
-        console.warn("Could not remove stored file:", String(id), err);
-    }
-}
-
 // DELETE: permanently remove the account and everything that hangs off it.
 // The password must be sent again. The user record goes last, so if anything
 // fails half-way the person can still log in and try again.
@@ -146,6 +127,10 @@ export async function DELETE(request: Request) {
         body = await request.json();
     } catch {
         return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    }
+
+    if (session.role === "admin") {
+        return NextResponse.json({ error: "Admin accounts cannot be deleted here." }, { status: 403 });
     }
 
     const { value, error } = parseDeleteRequest(body);
@@ -163,39 +148,7 @@ export async function DELETE(request: Request) {
             return NextResponse.json({ error: "That password is not correct." }, { status: 403 });
         }
 
-        const id = user._id;
-        const profileFiles = getProfileBucket();
-        const materialFiles = getMaterialsBucket();
-
-        // Course materials they uploaded, and the files behind them.
-        const uploads = await Material.find({ uploader: id }).select("fileId").lean();
-        for (const upload of uploads) {
-            await removeFile(materialFiles, upload.fileId);
-        }
-        await Material.deleteMany({ uploader: id });
-
-        if (user.role === "student") {
-            await Application.deleteMany({ student: id });
-            await Appointment.deleteMany({ student: id });
-        }
-
-        if (user.role === "faculty") {
-            const projects = await Project.find({ faculty: id }).select("_id").lean();
-            const projectIds = projects.map((p) => p._id);
-            if (projectIds.length > 0) {
-                await Application.deleteMany({ project: { $in: projectIds } });
-            }
-            await Project.deleteMany({ faculty: id });
-        }
-
-        if (user.role === "counsellor") {
-            await Appointment.deleteMany({ counsellor: id });
-        }
-
-        await removeFile(profileFiles, user.photoFileId);
-        await removeFile(profileFiles, user.cvFileId);
-
-        await User.deleteOne({ _id: id });
+        await deleteUserAndData(user);
 
         const response = NextResponse.json({ ok: true });
         response.cookies.set(SESSION_COOKIE, "", { path: "/", maxAge: 0 });

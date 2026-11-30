@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import NotificationBell from "../components/NotificationBell";
 
 
 export default function FacultyPortalLayout({ children }: { children: ReactNode }) {
@@ -7,6 +8,10 @@ export default function FacultyPortalLayout({ children }: { children: ReactNode 
 
 
 
+
+
+
+      {/* you can make any changes from here -----------------------------------------------------------------------------------------------------------------------------------*/}
 
       <div>
 
@@ -31,6 +36,7 @@ export default function FacultyPortalLayout({ children }: { children: ReactNode 
                 <a className="text-sm text-gray-800 hover:text-blue-700 focus:outline-hidden focus:text-blue-700" href="/three_faculty_portal/three_c_review_applications">Review Applications</a>
                 <a className="text-sm text-gray-800 hover:text-blue-700 focus:outline-hidden focus:text-blue-700" href="/three_faculty_portal/three_d_create_project">Create project</a>
                 <a className="text-sm text-gray-800 hover:text-blue-700 focus:outline-hidden focus:text-blue-700" href="/three_faculty_portal/three_e_account">Account</a>
+                <NotificationBell />
               </div>
             </div>
           </nav>

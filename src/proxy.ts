@@ -11,6 +11,7 @@ const PROTECTED: { prefix: string; role: Role }[] = [
     { prefix: "/two_student_portal", role: "student" },
     { prefix: "/three_faculty_portal", role: "faculty" },
     { prefix: "/four_counsellor_portal", role: "counsellor" },
+    { prefix: "/five_admin_portal", role: "admin" },
 ];
 
 export async function proxy(request: NextRequest) {
@@ -53,5 +54,6 @@ export const config = {
         "/two_student_portal/:path*",
         "/three_faculty_portal/:path*",
         "/four_counsellor_portal/:path*",
+        "/five_admin_portal/:path*",
     ],
 };

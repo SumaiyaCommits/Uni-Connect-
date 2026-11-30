@@ -43,3 +43,10 @@ export function matchPercent(studentSkills: string[], required: string[]) {
 export function daysAgo(date: Date) {
     return Math.max(0, Math.floor((Date.now() - date.getTime()) / 86_400_000));
 }
+
+// A student can take an application back until a decision has been made.
+export const WITHDRAWABLE_STATUSES = ["Pending", "Under review", "Shortlisted"] as const;
+
+export function canWithdraw(status: string) {
+    return (WITHDRAWABLE_STATUSES as readonly string[]).includes(status);
+}

@@ -6,6 +6,7 @@ const PORTALS = {
     student: { home: "/two_student_portal", profile: "/two_student_portal/two_a_profile", title: "Student portal" },
     faculty: { home: "/three_faculty_portal", profile: "/three_faculty_portal/three_a_profile", title: "Faculty portal" },
     counsellor: { home: "/four_counsellor_portal", profile: "/four_counsellor_portal/four_a_profile", title: "Counsellor portal" },
+    admin: { home: "/five_admin_portal", profile: "/five_admin_portal", title: "Admin portal", backLabel: "← Back to dashboard" },
 };
 
 // What is removed together with the account, shown before the person confirms.
@@ -278,14 +279,16 @@ export default function AccountSettings({ role }) {
     return (
         <main style={pageStyle}>
             <a href={portal.profile} style={{ color: "#1d4ed8", fontSize: "0.9rem", fontWeight: 650, textDecoration: "none" }}>
-                ← Back to profile
+                {portal.backLabel || "← Back to profile"}
             </a>
             <p style={{ margin: "18px 0 4px", color: "#1d4ed8", fontSize: "0.85rem", fontWeight: 700 }}>
                 {portal.title}
             </p>
             <h1 style={{ margin: "0 0 6px", fontSize: "1.9rem" }}>Account settings</h1>
             <p style={{ margin: "0 0 26px", color: "#71839a" }}>
-                Update your details, change your email or password, or delete your account.
+                {role === "admin"
+                    ? "Update your name, or change your email or password."
+                    : "Update your details, change your email or password, or delete your account."}
             </p>
             {loadError && <Message message={{ ok: false, text: loadError }} />}
 
@@ -417,37 +420,39 @@ export default function AccountSettings({ role }) {
                 <Message message={messages.password} />
             </form>
 
-            {/* ---------- Delete ---------- */}
-            <form
-                style={{ ...cardStyle, borderColor: "#fecdd3" }}
-                onSubmit={deleteAccount}
-            >
-                <h2 style={{ ...headingStyle, color: "#be123c" }}>Delete account</h2>
-                <p style={subStyle}>
-                    This permanently removes your account together with {DELETE_WARNING[role]}. It cannot be undone.
-                </p>
+            {/* ---------- Delete (admin accounts cannot be deleted here) ---------- */}
+            {role !== "admin" && (
+                <form
+                    style={{ ...cardStyle, borderColor: "#fecdd3" }}
+                    onSubmit={deleteAccount}
+                >
+                    <h2 style={{ ...headingStyle, color: "#be123c" }}>Delete account</h2>
+                    <p style={subStyle}>
+                        This permanently removes your account together with {DELETE_WARNING[role]}. It cannot be undone.
+                    </p>
 
-                {!deleting ? (
-                    <button type="button" style={dangerButton} disabled={!ready} onClick={() => setDeleting(true)}>
-                        Delete my account…
-                    </button>
-                ) : (
-                    <>
-                        <Field label="Type your password to confirm">
-                            <input style={inputStyle} type="password" autoComplete="current-password" autoFocus value={deletePassword}
-                                onChange={(e) => setDeletePassword(e.target.value)} />
-                        </Field>
-                        <button type="submit" style={{ ...dangerButton, opacity: busy === "delete" ? 0.6 : 1 }} disabled={busy === "delete"}>
-                            {busy === "delete" ? "Deleting…" : "Permanently delete my account"}
-                        </button>{" "}
-                        <button type="button" style={plainButton} disabled={busy === "delete"}
-                            onClick={() => { setDeleting(false); setDeletePassword(""); setMessage("delete", true, ""); }}>
-                            Cancel
+                    {!deleting ? (
+                        <button type="button" style={dangerButton} disabled={!ready} onClick={() => setDeleting(true)}>
+                            Delete my account…
                         </button>
-                    </>
-                )}
-                <Message message={messages.delete} />
-            </form>
+                    ) : (
+                        <>
+                            <Field label="Type your password to confirm">
+                                <input style={inputStyle} type="password" autoComplete="current-password" autoFocus value={deletePassword}
+                                    onChange={(e) => setDeletePassword(e.target.value)} />
+                            </Field>
+                            <button type="submit" style={{ ...dangerButton, opacity: busy === "delete" ? 0.6 : 1 }} disabled={busy === "delete"}>
+                                {busy === "delete" ? "Deleting…" : "Permanently delete my account"}
+                            </button>{" "}
+                            <button type="button" style={plainButton} disabled={busy === "delete"}
+                                onClick={() => { setDeleting(false); setDeletePassword(""); setMessage("delete", true, ""); }}>
+                                Cancel
+                            </button>
+                        </>
+                    )}
+                    <Message message={messages.delete} />
+                </form>
+            )}
         </main>
     );
 }

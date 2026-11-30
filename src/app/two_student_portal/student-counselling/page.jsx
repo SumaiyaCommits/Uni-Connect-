@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import "./student-counselling.css";
 import "./my-sessions.css";
+import { canCancel, hasStarted, MAX_FEEDBACK_LENGTH } from "../../../lib/counselling";
+import StarRating, { RatingSummary } from "../../components/StarRating";
 
 function formatDate(value) {
   return new Date(value + "T12:00:00").toLocaleDateString("en-US", {
@@ -30,6 +32,7 @@ function statusClass(status) {
   if (status === "Approved") return "counselling-status-approved";
   if (status === "On hold") return "counselling-status-hold";
   if (status === "Rejected") return "counselling-status-rejected";
+  if (status === "Cancelled") return ""; // grey, set inline where it is shown
   return "counselling-status-pending";
 }
 
@@ -43,6 +46,12 @@ export default function StudentCounselling() {
   const [pending, setPending] = useState(null); // { counsellor, slot }
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState("");
+  const [confirmCancelId, setConfirmCancelId] = useState(null); // row asking "are you sure?"
+  const [cancellingId, setCancellingId] = useState(null);
+  const [feedbackFor, setFeedbackFor] = useState(null); // session whose rating form is open
+  const [draftRating, setDraftRating] = useState(0);
+  const [draftComment, setDraftComment] = useState("");
+  const [savingFeedback, setSavingFeedback] = useState(false);
 
   const loadAvailability = useCallback(async (wantedDate) => {
     setLoadError("");
@@ -115,6 +124,68 @@ export default function StudentCounselling() {
     }
   }
 
+  // Cancels one of the student's bookings. The slot becomes bookable again.
+  async function cancelSession(item) {
+    if (cancellingId) return;
+    setCancellingId(item.id);
+
+    try {
+      const response = await fetch(`/api/appointments/${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "Cancelled" }),
+      });
+      const data = await response.json().catch(() => ({}));
+
+      setNotice(
+        response.ok
+          ? `Your session with ${item.counsellorName} on ${formatShortDate(item.date)} at ${formatTime(item.start)} was cancelled. The slot is open again.`
+          : data.error || "Could not cancel that session."
+      );
+    } catch {
+      setNotice("Something went wrong. Please try again.");
+    } finally {
+      setCancellingId(null);
+      setConfirmCancelId(null);
+      loadMySessions();
+      loadAvailability(date);
+    }
+  }
+
+  function openFeedback(item) {
+    setFeedbackFor(item.id);
+    setDraftRating(item.rating || 0);
+    setDraftComment(item.feedback || "");
+  }
+
+  // Sends (or updates) the student's rating of an approved session.
+  async function saveFeedback(item) {
+    if (savingFeedback || !draftRating) return;
+    setSavingFeedback(true);
+
+    try {
+      const response = await fetch(`/api/appointments/${item.id}/feedback`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rating: draftRating, comment: draftComment }),
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (response.ok) {
+        setNotice(`Thank you! Your feedback was sent to ${item.counsellorName}.`);
+        setFeedbackFor(null);
+        loadMySessions();
+        loadAvailability(date);
+      } else {
+        setNotice(data.error || "Could not save your feedback.");
+      }
+    } catch {
+      setNotice("Something went wrong. Please try again.");
+    } finally {
+      setSavingFeedback(false);
+    }
+  }
+
   return (
     <main className="counselling-page">
       <section className="counselling-intro">
@@ -180,6 +251,12 @@ export default function StudentCounselling() {
               <div className="counsellor-info">
                 <h2>{counsellor.name}</h2>
                 <p>Student Counsellor · {counsellor.specialty}</p>
+                <div style={{ marginTop: 4 }}>
+                  <RatingSummary
+                    average={counsellor.rating?.average}
+                    count={counsellor.rating?.count}
+                  />
+                </div>
               </div>
               <span className="counselling-availability">
                 {availableCount} slots available
@@ -241,7 +318,11 @@ export default function StudentCounselling() {
         ) : (
           <div className="counselling-session-list">
             {mySessions.map((item) => (
-              <div className="counselling-session-row" key={item.id}>
+              <div
+                className="counselling-session-row"
+                key={item.id}
+                style={{ flexWrap: "wrap" }}
+              >
                 <div>
                   <strong>{item.counsellorName}</strong>
                   <span>
@@ -249,9 +330,251 @@ export default function StudentCounselling() {
                     {formatTime(item.end)}
                   </span>
                 </div>
-                <span className={`counselling-status ${statusClass(item.status)}`}>
-                  {item.status}
-                </span>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "flex-end",
+                    flexWrap: "wrap",
+                    gap: 10,
+                  }}
+                >
+                  {canCancel(item.status) && !hasStarted(item.date, item.start) && (
+                    confirmCancelId === item.id ? (
+                      <>
+                        <span>Cancel this session?</span>
+                        <button
+                          type="button"
+                          disabled={cancellingId === item.id}
+                          onClick={() => cancelSession(item)}
+                          style={{
+                            border: 0,
+                            borderRadius: 8,
+                            padding: "6px 12px",
+                            background: "#be123c",
+                            color: "#fff",
+                            font: "inherit",
+                            fontSize: "0.82rem",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
+                        >
+                          {cancellingId === item.id ? "Cancelling..." : "Yes, cancel"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={cancellingId === item.id}
+                          onClick={() => setConfirmCancelId(null)}
+                          style={{
+                            border: "1px solid #d8e2ef",
+                            borderRadius: 8,
+                            padding: "6px 12px",
+                            background: "#fff",
+                            color: "#172b4d",
+                            font: "inherit",
+                            fontSize: "0.82rem",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Keep it
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmCancelId(item.id)}
+                        style={{
+                          border: "1px solid #fecdd3",
+                          borderRadius: 8,
+                          padding: "6px 12px",
+                          background: "#fff",
+                          color: "#be123c",
+                          font: "inherit",
+                          fontSize: "0.82rem",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                        }}
+                      >
+                        Cancel session
+                      </button>
+                    )
+                  )}
+                  <span
+                    className={`counselling-status ${statusClass(item.status)}`}
+                    style={
+                      item.status === "Cancelled"
+                        ? { background: "#eef2f7", color: "#5b6b7f" }
+                        : undefined
+                    }
+                  >
+                    {item.status}
+                  </span>
+                </div>
+
+                {item.status === "Approved" && (
+                  <div
+                    style={{
+                      flexBasis: "100%",
+                      display: "grid",
+                      gap: 12,
+                      paddingTop: 12,
+                      borderTop: "1px solid #edf2f8",
+                    }}
+                  >
+                    {item.note && (
+                      <div
+                        style={{
+                          padding: "10px 12px",
+                          border: "1px solid #cfe2ff",
+                          borderRadius: 10,
+                          background: "#f0f7ff",
+                        }}
+                      >
+                        <div
+                          style={{ fontSize: 12, fontWeight: 700, color: "#1d4ed8", marginBottom: 4 }}
+                        >
+                          Note from {item.counsellorName}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 14,
+                            color: "#172b4d",
+                            whiteSpace: "pre-wrap",
+                            overflowWrap: "anywhere",
+                          }}
+                        >
+                          {item.note}
+                        </div>
+                      </div>
+                    )}
+
+                    {feedbackFor === item.id ? (
+                      <div style={{ display: "grid", gap: 8 }}>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: "#172b4d" }}>
+                          How was your session?
+                        </div>
+                        <StarRating value={draftRating} onChange={setDraftRating} />
+                        <textarea
+                          value={draftComment}
+                          onChange={(event) => setDraftComment(event.target.value)}
+                          maxLength={MAX_FEEDBACK_LENGTH}
+                          rows={3}
+                          placeholder="Optional: tell your counsellor what was helpful..."
+                          aria-label="Feedback comment"
+                          style={{
+                            width: "100%",
+                            boxSizing: "border-box",
+                            padding: "8px 10px",
+                            border: "1px solid #d8e2ef",
+                            borderRadius: 10,
+                            font: "inherit",
+                            fontSize: 14,
+                            resize: "vertical",
+                          }}
+                        />
+                        <div style={{ fontSize: 12, color: "#71839a" }}>
+                          Your counsellor will see your rating and comment, along with your name.
+                        </div>
+                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                          <button
+                            type="button"
+                            onClick={() => saveFeedback(item)}
+                            disabled={!draftRating || savingFeedback}
+                            style={{
+                              border: 0,
+                              borderRadius: 8,
+                              padding: "7px 14px",
+                              background: !draftRating || savingFeedback ? "#9db8e8" : "#2563eb",
+                              color: "#fff",
+                              font: "inherit",
+                              fontSize: "0.85rem",
+                              fontWeight: 700,
+                              cursor: !draftRating || savingFeedback ? "not-allowed" : "pointer",
+                            }}
+                          >
+                            {savingFeedback ? "Sending..." : "Send feedback"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setFeedbackFor(null)}
+                            disabled={savingFeedback}
+                            style={{
+                              border: "1px solid #d8e2ef",
+                              borderRadius: 8,
+                              padding: "7px 14px",
+                              background: "#fff",
+                              color: "#172b4d",
+                              font: "inherit",
+                              fontSize: "0.85rem",
+                              fontWeight: 700,
+                              cursor: "pointer",
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : item.rating ? (
+                      <div style={{ display: "grid", gap: 4 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                          <span style={{ fontSize: 13, fontWeight: 700, color: "#172b4d" }}>
+                            Your feedback
+                          </span>
+                          <StarRating value={item.rating} size={18} />
+                          <button
+                            type="button"
+                            onClick={() => openFeedback(item)}
+                            style={{
+                              border: 0,
+                              background: "transparent",
+                              color: "#2563eb",
+                              font: "inherit",
+                              fontSize: "0.85rem",
+                              fontWeight: 700,
+                              cursor: "pointer",
+                              padding: 0,
+                            }}
+                          >
+                            Edit
+                          </button>
+                        </div>
+                        {item.feedback && (
+                          <div
+                            style={{
+                              fontSize: 14,
+                              color: "#42556d",
+                              whiteSpace: "pre-wrap",
+                              overflowWrap: "anywhere",
+                            }}
+                          >
+                            {item.feedback}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => openFeedback(item)}
+                          style={{
+                            border: "1px solid #bfdbfe",
+                            borderRadius: 8,
+                            padding: "7px 14px",
+                            background: "#eff6ff",
+                            color: "#1d4ed8",
+                            font: "inherit",
+                            fontSize: "0.85rem",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
+                        >
+                          ★ Rate this session
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>

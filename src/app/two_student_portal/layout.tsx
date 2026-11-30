@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import NotificationBell from "../components/NotificationBell";
 
 export default function StudentPortalLayout({
   children,
@@ -54,6 +55,8 @@ export default function StudentPortalLayout({
             >
               Account
             </a>
+
+            <NotificationBell />
           </div>
         </nav>
       </header>

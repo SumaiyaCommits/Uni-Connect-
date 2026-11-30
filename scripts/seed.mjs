@@ -13,6 +13,12 @@ if (!uri) {
 // workDays: 0 = Sunday ... 6 = Saturday. Office hours are 24-hour "HH:mm".
 const users = [
     {
+        name: "Portal Admin",
+        email: "admin@uni.edu",
+        password: "admin12345",
+        role: "admin",
+    },
+    {
         name: "Nusrat Jahan",
         email: "student@uni.edu",
         password: "student123",
@@ -23,13 +29,13 @@ const users = [
     },
 
     {
-    name: "Rafi Ahmed",
-    email: "student2@uni.edu",
-    password: "student2123",
-    role: "student",
-    universityId: "2",
-    department: "EEE",
-    cgpa: 3.6,
+        name: "Rafi Ahmed",
+        email: "student2@uni.edu",
+        password: "student2123",
+        role: "student",
+        universityId: "2",
+        department: "EEE",
+        cgpa: 3.6,
     },
 
     {

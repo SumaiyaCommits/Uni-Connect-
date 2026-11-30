@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import NotificationBell from "../components/NotificationBell";
 
 export default function CounsellorPortalLayout({
   children,
@@ -33,6 +34,8 @@ export default function CounsellorPortalLayout({
             >
               Account
             </a>
+
+            <NotificationBell />
           </div>
         </nav>
       </header>

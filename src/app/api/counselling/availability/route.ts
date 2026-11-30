@@ -4,6 +4,7 @@ import { getSession } from "../../../../lib/session";
 import {
     generateSlots,
     initialsOf,
+    summariseRatings,
     upcomingDates,
     weekdayOf,
 } from "../../../../lib/counselling";
@@ -26,6 +27,7 @@ export async function GET(request: Request) {
 
         const counsellors = await User.find({
             role: "counsellor",
+            approved: { $ne: false }, // not-yet-approved counsellors cannot be booked
             workDays: { $exists: true, $ne: [] },
             officeStart: { $exists: true },
             officeEnd: { $exists: true },
@@ -54,6 +56,20 @@ export async function GET(request: Request) {
             counsellor: { $in: working.map((c) => c._id) },
         }).lean();
 
+        // Ratings from approved sessions, grouped per counsellor.
+        const rated = await Appointment.find({
+            counsellor: { $in: working.map((c) => c._id) },
+            status: "Approved",
+            rating: { $exists: true },
+        })
+            .select("counsellor rating")
+            .lean();
+        const ratingsOf = new Map<string, number[]>();
+        for (const r of rated) {
+            const key = String(r.counsellor);
+            ratingsOf.set(key, [...(ratingsOf.get(key) ?? []), r.rating as number]);
+        }
+
         // key "counsellorId|start" -> id of the student holding the slot
         const taken = new Map<string, string>();
         for (const b of booked) {
@@ -68,6 +84,7 @@ export async function GET(request: Request) {
                 name: c.name,
                 initials: c.initials || initialsOf(c.name),
                 specialty: c.specialty ?? "",
+                rating: summariseRatings(ratingsOf.get(String(c._id)) ?? []),
                 slots: generateSlots(c.officeStart!, c.officeEnd!).map((slot) => {
                     const holder = taken.get(`${c._id}|${slot.start}`);
                     return {

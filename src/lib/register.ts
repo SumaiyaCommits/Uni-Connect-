@@ -1,6 +1,6 @@
 // Rules for creating an account and for editing account details. No database
 // imports, so pages and the API can share them.
-import { isRole, type Role } from "./auth";
+import { isSignupRole, type Role, type SignupRole } from "./auth";
 import { SLOT_MINUTES, toMinutes } from "./counselling";
 
 export const MIN_PASSWORD = 8;
@@ -22,10 +22,9 @@ export type Details = {
 };
 
 export type Registration = Details & {
-    role: Role;
+    role: SignupRole;
     email: string;
     password: string;
-    inviteCode: string;
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -158,7 +157,8 @@ export function parseRegistration(body: Record<string, unknown>): {
     error?: string;
 } {
     const role = body.role;
-    if (!isRole(role)) {
+    // Only student, faculty and counsellor can be chosen. "admin" is rejected here on purpose.
+    if (!isSignupRole(role)) {
         return { error: "Please choose whether you are a student, faculty member or counsellor." };
     }
 
@@ -184,7 +184,6 @@ export function parseRegistration(body: Record<string, unknown>): {
             name: name.value as string,
             email: email.value as string,
             password,
-            inviteCode: typeof body.inviteCode === "string" ? body.inviteCode.trim() : "",
             ...fields.value,
         },
     };

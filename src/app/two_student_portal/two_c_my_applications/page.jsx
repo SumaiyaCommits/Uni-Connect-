@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import ApplicationMessages from "../../components/ApplicationMessages";
 import "./my-applications.css";
+import { canWithdraw } from "../../../lib/applications";
 
 // The style names the page already uses for each status.
 function statusKey(status) {
@@ -52,6 +54,8 @@ export default function MyApplicationsPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [notice, setNotice] = useState("");
   const [selectedApplication, setSelectedApplication] = useState(null);
+  const [confirmingWithdraw, setConfirmingWithdraw] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
 
   // Load this student's applications from the database.
   const loadApplications = useCallback(async () => {
@@ -86,6 +90,17 @@ export default function MyApplicationsPage() {
     loadApplications();
   }, [loadApplications]);
 
+  // A notification can link straight to one application (?application=<id>).
+  const [deepLinkDone, setDeepLinkDone] = useState(false);
+  useEffect(() => {
+    if (deepLinkDone || loading) return;
+    setDeepLinkDone(true);
+
+    const id = new URLSearchParams(window.location.search).get("application");
+    const target = id && applications.find((a) => a.id === id);
+    if (target) setSelectedApplication(target);
+  }, [deepLinkDone, loading, applications]);
+
   const filteredApplications = useMemo(() => {
     const query = search.trim().toLowerCase();
 
@@ -115,6 +130,34 @@ export default function MyApplicationsPage() {
     setSearch("");
     setStatus("all");
     setSort("recent");
+  }
+
+  function closeDetails() {
+    setSelectedApplication(null);
+    setConfirmingWithdraw(false);
+  }
+
+  // Takes the application back. The list is reloaded if the server refuses,
+  // for example because the faculty member decided a moment ago.
+  async function withdrawApplication() {
+    if (!selectedApplication || withdrawing) return;
+    const target = selectedApplication;
+    setWithdrawing(true);
+
+    try {
+      const response = await fetch(`/api/applications/${target.id}`, { method: "DELETE" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not withdraw the application.");
+
+      setApplications((current) => current.filter((app) => app.id !== target.id));
+      setNotice(`Your application to "${target.title}" was withdrawn. You can apply again any time.`);
+    } catch (error) {
+      setNotice(error.message || "Could not withdraw the application.");
+      loadApplications();
+    } finally {
+      setWithdrawing(false);
+      closeDetails();
+    }
   }
 
   return (
@@ -275,7 +318,7 @@ export default function MyApplicationsPage() {
           className="applications-modal-backdrop"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
-              setSelectedApplication(null);
+              closeDetails();
             }
           }}
         >
@@ -289,7 +332,7 @@ export default function MyApplicationsPage() {
               type="button"
               className="applications-modal-close"
               aria-label="Close dialog"
-              onClick={() => setSelectedApplication(null)}
+              onClick={closeDetails}
             >
               ×
             </button>
@@ -331,11 +374,65 @@ export default function MyApplicationsPage() {
               <span>{selectedApplication.statement}</span>
             </div>
 
+            <div style={{ margin: "16px 0" }}>
+              <strong style={{ display: "block", marginBottom: 8 }}>
+                Messages with {selectedApplication.faculty}
+              </strong>
+              <ApplicationMessages
+                key={selectedApplication.id}
+                applicationId={selectedApplication.id}
+              />
+            </div>
+
             <div className="applications-modal-actions">
+              {canWithdraw(selectedApplication.status) && !confirmingWithdraw && (
+                <button
+                  type="button"
+                  className="applications-clear-button"
+                  onClick={() => setConfirmingWithdraw(true)}
+                >
+                  Withdraw application
+                </button>
+              )}
+
+              {confirmingWithdraw && (
+                <>
+                  <span style={{ alignSelf: "center", fontSize: "0.9rem", fontWeight: 650 }}>
+                    Withdraw this application?
+                  </span>
+                  <button
+                    type="button"
+                    disabled={withdrawing}
+                    onClick={withdrawApplication}
+                    style={{
+                      border: 0,
+                      borderRadius: 10,
+                      padding: "10px 15px",
+                      background: "#be123c",
+                      color: "#fff",
+                      font: "inherit",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      opacity: withdrawing ? 0.6 : 1,
+                    }}
+                  >
+                    {withdrawing ? "Withdrawing..." : "Yes, withdraw"}
+                  </button>
+                  <button
+                    type="button"
+                    className="applications-clear-button"
+                    disabled={withdrawing}
+                    onClick={() => setConfirmingWithdraw(false)}
+                  >
+                    Keep it
+                  </button>
+                </>
+              )}
+
               <button
                 type="button"
                 className="applications-primary-button"
-                onClick={() => setSelectedApplication(null)}
+                onClick={closeDetails}
               >
                 Close
               </button>

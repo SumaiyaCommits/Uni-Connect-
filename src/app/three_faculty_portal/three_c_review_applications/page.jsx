@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState, useEffect } from "react";
+import ApplicationMessages from "../../components/ApplicationMessages";
 import "./faculty-applications.css";
 
 function statusClass(status) {
@@ -61,6 +62,7 @@ export default function FacultyApplicationsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [projectFilter, setProjectFilter] = useState("all");
   const [sortBy, setSortBy] = useState("recent");
   const [selected, setSelected] = useState(null);
   const [notice, setNotice] = useState("");
@@ -91,6 +93,17 @@ export default function FacultyApplicationsPage() {
     loadApplications();
   }, [loadApplications]);
 
+  // A notification can link straight to one application (?application=<id>).
+  const [deepLinkDone, setDeepLinkDone] = useState(false);
+  useEffect(() => {
+    if (deepLinkDone || loading) return;
+    setDeepLinkDone(true);
+
+    const id = new URLSearchParams(window.location.search).get("application");
+    const target = id && applications.find((a) => a.id === id);
+    if (target) setSelected(target);
+  }, [deepLinkDone, loading, applications]);
+
   useEffect(() => {
     if (!selected) return;
 
@@ -111,12 +124,25 @@ export default function FacultyApplicationsPage() {
     [applications]
   );
 
+  // The projects that have received applications, for the project filter.
+  const projectOptions = useMemo(() => {
+    const seen = new Map();
+    applications.forEach((a) => {
+      if (!seen.has(a.projectId)) seen.set(a.projectId, a.project);
+    });
+    return [...seen.entries()]
+      .map(([id, title]) => ({ id, title }))
+      .sort((a, b) => a.title.localeCompare(b.title));
+  }, [applications]);
+
   const visibleApplications = useMemo(() => {
     const term = search.trim().toLowerCase();
 
     const filtered = applications.filter((a) => {
       const matchesStatus =
         statusFilter === "all" || a.status === statusFilter;
+      const matchesProject =
+        projectFilter === "all" || a.projectId === projectFilter;
 
       const searchable = [
         a.name,
@@ -129,7 +155,7 @@ export default function FacultyApplicationsPage() {
         .join(" ")
         .toLowerCase();
 
-      return matchesStatus && (!term || searchable.includes(term));
+      return matchesStatus && matchesProject && (!term || searchable.includes(term));
     });
 
     return filtered.sort((a, b) => {
@@ -138,7 +164,17 @@ export default function FacultyApplicationsPage() {
       if (sortBy === "name") return a.name.localeCompare(b.name);
       return a.date - b.date;
     });
-  }, [applications, search, statusFilter, sortBy]);
+  }, [applications, search, statusFilter, projectFilter, sortBy]);
+
+  // The CSV download follows the project and status filters (the server only
+  // ever includes this faculty member's own projects).
+  const exportUrl = useMemo(() => {
+    const query = new URLSearchParams();
+    if (projectFilter !== "all") query.set("project", projectFilter);
+    if (statusFilter !== "all") query.set("status", statusFilter);
+    const text = query.toString();
+    return `/api/applications/export${text ? `?${text}` : ""}`;
+  }, [projectFilter, statusFilter]);
 
   // Saves the new status in the database, then updates the screen.
   async function changeStatus(id, newStatus, { silent = false } = {}) {
@@ -249,6 +285,20 @@ export default function FacultyApplicationsPage() {
 
               <select
                 className="fa-select"
+                value={projectFilter}
+                onChange={(event) => setProjectFilter(event.target.value)}
+                aria-label="Filter by project"
+              >
+                <option value="all">All projects</option>
+                {projectOptions.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.title}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                className="fa-select"
                 value={statusFilter}
                 onChange={(event) => setStatusFilter(event.target.value)}
                 aria-label="Filter by application status"
@@ -272,6 +322,23 @@ export default function FacultyApplicationsPage() {
                 <option value="match">Sort: Best skill match</option>
                 <option value="name">Sort: Student name</option>
               </select>
+
+              <a
+                className="fa-view-btn"
+                href={exportUrl}
+                download
+                style={{
+                  textDecoration: "none",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  whiteSpace: "nowrap",
+                  pointerEvents: applications.length === 0 ? "none" : "auto",
+                  opacity: applications.length === 0 ? 0.5 : 1,
+                }}
+                title="Download the applicants (using the project and status filters) as a CSV file"
+              >
+                Export CSV
+              </a>
             </div>
           </div>
 
@@ -299,6 +366,7 @@ export default function FacultyApplicationsPage() {
                     onClick={() => {
                       setSearch("");
                       setStatusFilter("all");
+                      setProjectFilter("all");
                     }}
                   >
                     Clear filters
@@ -489,6 +557,11 @@ export default function FacultyApplicationsPage() {
                   </span>
                 ))}
               </div>
+            </div>
+
+            <div className="fa-modal-section">
+              <h3>Messages with {selected.name}</h3>
+              <ApplicationMessages key={selected.id} applicationId={selected.id} />
             </div>
 
             <div className="fa-modal-section">

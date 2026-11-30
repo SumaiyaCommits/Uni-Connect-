@@ -2,7 +2,12 @@
 // proxy.ts also uses it and runs in a lightweight runtime without Mongoose.
 import { SignJWT, jwtVerify } from "jose";
 
-export type Role = "student" | "faculty" | "counsellor";
+export type Role = "student" | "faculty" | "counsellor" | "admin";
+
+// Roles a person can choose when signing up. "admin" is never one of them:
+// admin accounts are created by the seed script (or by another admin's server access).
+export const SIGNUP_ROLES = ["student", "faculty", "counsellor"] as const;
+export type SignupRole = (typeof SIGNUP_ROLES)[number];
 
 export const SESSION_COOKIE = "uc_session";
 export const SESSION_MAX_AGE = 60 * 60 * 8; // 8 hours, in seconds
@@ -11,6 +16,7 @@ export const PORTAL_PATH: Record<Role, string> = {
     student: "/two_student_portal",
     faculty: "/three_faculty_portal",
     counsellor: "/four_counsellor_portal",
+    admin: "/five_admin_portal",
 };
 
 export type Session = {
@@ -20,7 +26,11 @@ export type Session = {
 };
 
 export function isRole(value: unknown): value is Role {
-    return value === "student" || value === "faculty" || value === "counsellor";
+    return value === "student" || value === "faculty" || value === "counsellor" || value === "admin";
+}
+
+export function isSignupRole(value: unknown): value is SignupRole {
+    return (SIGNUP_ROLES as readonly unknown[]).includes(value);
 }
 
 function secretKey() {
