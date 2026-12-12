@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { connectDB } from "../../../../lib/mongodb";
 import { getSession } from "../../../../lib/session";
+import { requireAdmin } from "../../../../lib/adminGuard";
 import CourseMessage from "../../../../models/CourseMessage";
 
-// DELETE: a student removes a chat message THEY wrote.
+// DELETE: a student removes a chat message THEY wrote; an admin can remove any message.
 export async function DELETE(
     _request: Request,
     { params }: { params: Promise<{ id: string }> }
@@ -13,8 +14,13 @@ export async function DELETE(
     if (!session) {
         return NextResponse.json({ error: "Please log in." }, { status: 401 });
     }
-    if (session.role !== "student") {
-        return NextResponse.json({ error: "Students only." }, { status: 403 });
+    const isAdmin = session.role === "admin";
+    if (session.role !== "student" && !isAdmin) {
+        return NextResponse.json({ error: "Students and admins only." }, { status: 403 });
+    }
+    if (isAdmin) {
+        const { denied } = await requireAdmin();
+        if (denied) return denied;
     }
 
     const { id } = await params;
@@ -29,14 +35,14 @@ export async function DELETE(
         if (!message) {
             return NextResponse.json({ error: "Message not found." }, { status: 404 });
         }
-        if (String(message.sender) !== session.userId) {
+        if (!isAdmin && String(message.sender) !== session.userId) {
             return NextResponse.json(
                 { error: "You can only delete your own messages." },
                 { status: 403 }
             );
         }
 
-        await CourseMessage.deleteOne({ _id: id, sender: session.userId });
+        await CourseMessage.deleteOne(isAdmin ? { _id: id } : { _id: id, sender: session.userId });
         return NextResponse.json({ ok: true });
     } catch (error) {
         console.error("Delete course message failed:", error);

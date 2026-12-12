@@ -3,7 +3,8 @@
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 
-export const CHAT_PAGE_SIZE = 50; // newest chat messages shown for a course
+export const CHAT_PAGE_SIZE = 50; // newest chat messages shown to students for a course
+export const ADMIN_CHAT_LIMIT = 200; // newest chat messages an admin can review for a course
 
 // A course code such as CSE327 (letters, numbers, spaces or dashes; 2 to 20 characters).
 export function isCourseCode(value: string) {

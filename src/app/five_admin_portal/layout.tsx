@@ -30,6 +30,13 @@ export default function AdminPortalLayout({
 
                         <a
                             className="text-sm text-gray-800 hover:text-blue-700"
+                            href="/five_admin_portal/five_c_chats"
+                        >
+                            Course chats
+                        </a>
+
+                        <a
+                            className="text-sm text-gray-800 hover:text-blue-700"
                             href="/five_admin_portal/five_b_account"
                         >
                             Account

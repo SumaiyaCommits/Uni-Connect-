@@ -2,19 +2,26 @@ import { NextResponse } from "next/server";
 import { connectDB } from "../../../lib/mongodb";
 import { getSession } from "../../../lib/session";
 import { parseMessageText } from "../../../lib/messages";
-import { CHAT_PAGE_SIZE, isCourseCode } from "../../../lib/materials";
+import { ADMIN_CHAT_LIMIT, CHAT_PAGE_SIZE, isCourseCode } from "../../../lib/materials";
+import { requireAdmin } from "../../../lib/adminGuard";
 import User from "../../../models/User";
 import Material from "../../../models/Material";
 import CourseMessage from "../../../models/CourseMessage";
 
 // GET ?course=CSE327: the latest messages in that course's chat, oldest first.
+// Students read the chat; admins read it too (with each sender's email) so they can moderate it.
 export async function GET(request: Request) {
     const session = await getSession();
     if (!session) {
         return NextResponse.json({ error: "Please log in." }, { status: 401 });
     }
-    if (session.role !== "student") {
-        return NextResponse.json({ error: "Students only." }, { status: 403 });
+    const isAdmin = session.role === "admin";
+    if (session.role !== "student" && !isAdmin) {
+        return NextResponse.json({ error: "Students and admins only." }, { status: 403 });
+    }
+    if (isAdmin) {
+        const { denied } = await requireAdmin();
+        if (denied) return denied;
     }
 
     const course = (new URL(request.url).searchParams.get("course") ?? "").trim().toUpperCase();
@@ -27,21 +34,22 @@ export async function GET(request: Request) {
 
         const latest = await CourseMessage.find({ course })
             .sort({ createdAt: -1, _id: -1 })
-            .limit(CHAT_PAGE_SIZE)
+            .limit(isAdmin ? ADMIN_CHAT_LIMIT : CHAT_PAGE_SIZE)
             .lean();
         latest.reverse();
 
         const senders = await User.find({ _id: { $in: latest.map((m) => m.sender) } })
-            .select("name")
+            .select("name email")
             .lean();
-        const names = new Map(senders.map((u) => [String(u._id), u.name]));
+        const people = new Map(senders.map((u) => [String(u._id), u]));
 
         return NextResponse.json({
             messages: latest.map((m) => ({
                 id: String(m._id),
                 text: m.text,
                 sentAt: m.createdAt,
-                senderName: names.get(String(m.sender)) ?? "A student",
+                senderName: people.get(String(m.sender))?.name ?? "A student",
+                ...(isAdmin ? { senderEmail: people.get(String(m.sender))?.email ?? "" } : {}),
                 mine: String(m.sender) === session.userId,
             })),
         });
