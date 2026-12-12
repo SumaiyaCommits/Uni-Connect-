@@ -9,6 +9,7 @@ import Appointment from "../models/appointment";
 import Material from "../models/Material";
 import Notification from "../models/Notification";
 import Message from "../models/Message";
+import CourseMessage from "../models/CourseMessage";
 import PasswordReset from "../models/PasswordReset";
 
 type Id = mongoose.Types.ObjectId;
@@ -42,6 +43,7 @@ export async function deleteUserAndData(user: {
         await removeFile(materialFiles, upload.fileId);
     }
     await Material.deleteMany({ uploader: id });
+    await CourseMessage.deleteMany({ sender: id });
 
     if (user.role === "student") {
         const applied = await Application.find({ student: id }).select("_id").lean();

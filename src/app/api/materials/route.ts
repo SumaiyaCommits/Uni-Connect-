@@ -7,13 +7,16 @@ import {
     cleanFileName,
     escapeRegex,
     isAllowedFile,
+    isCourseCode,
 } from "../../../lib/materials";
 import User from "../../../models/User";
 import Material from "../../../models/Material";
+import CourseMessage from "../../../models/CourseMessage";
 
 export const runtime = "nodejs";
 
-// GET: every student can browse all uploaded materials.
+// GET: every student can browse all uploaded materials. Each one carries its
+// serial number inside its course (1 = the first file uploaded for that course).
 export async function GET(request: Request) {
     const session = await getSession();
     if (!session) {
@@ -42,10 +45,26 @@ export async function GET(request: Request) {
             ];
         }
 
-        const [items, courses] = await Promise.all([
-            Material.find(filter).sort({ createdAt: -1 }).limit(200).lean(),
-            Material.distinct("course"),
+        const [items, everyMaterial, chatTotals] = await Promise.all([
+            Material.find(filter).sort({ createdAt: 1, _id: 1 }).limit(500).lean(),
+            Material.find({}).select("course").sort({ createdAt: 1, _id: 1 }).lean(),
+            CourseMessage.aggregate<{ _id: string; count: number }>([
+                { $group: { _id: "$course", count: { $sum: 1 } } },
+            ]),
         ]);
+
+        // Serial number of each file inside its course, counted over ALL files
+        // so a search or filter does not renumber them.
+        const seen = new Map<string, number>();
+        const serials = new Map<string, number>();
+        for (const m of everyMaterial) {
+            const next = (seen.get(m.course) ?? 0) + 1;
+            seen.set(m.course, next);
+            serials.set(String(m._id), next);
+        }
+        const chatCounts: Record<string, number> = {};
+        for (const row of chatTotals) chatCounts[row._id] = row.count;
+        const courses = [...new Set([...seen.keys(), ...Object.keys(chatCounts)])].sort();
 
         const uploaders = await User.find({
             _id: { $in: items.map((m) => m.uploader) },
@@ -53,9 +72,11 @@ export async function GET(request: Request) {
         const names = new Map(uploaders.map((u) => [String(u._id), u.name]));
 
         return NextResponse.json({
-            courses: (courses as string[]).sort(),
+            courses,
+            chatCounts,
             materials: items.map((m) => ({
                 id: String(m._id),
+                serial: serials.get(String(m._id)) ?? 0,
                 title: m.title,
                 course: m.course,
                 description: m.description ?? "",
@@ -98,7 +119,7 @@ export async function POST(request: Request) {
     if (!title || title.length > 120) {
         return NextResponse.json({ error: "Please enter a title (up to 120 characters)." }, { status: 400 });
     }
-    if (!/^[A-Za-z0-9][A-Za-z0-9 \-]{1,19}$/.test(course)) {
+    if (!isCourseCode(course)) {
         return NextResponse.json({ error: "Please enter a course code, for example CSE327." }, { status: 400 });
     }
     if (description.length > 500) {

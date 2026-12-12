@@ -3,6 +3,13 @@
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 
+export const CHAT_PAGE_SIZE = 50; // newest chat messages shown for a course
+
+// A course code such as CSE327 (letters, numbers, spaces or dashes; 2 to 20 characters).
+export function isCourseCode(value: string) {
+    return /^[A-Za-z0-9][A-Za-z0-9 \-]{1,19}$/.test(value);
+}
+
 export const ALLOWED_EXTENSIONS = [
     "pdf",
     "doc",
