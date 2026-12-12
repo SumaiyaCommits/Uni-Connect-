@@ -4,11 +4,11 @@ import { connectDB } from "../../../../../lib/mongodb";
 import { getSession } from "../../../../../lib/session";
 import { notify } from "../../../../../lib/notify";
 import { describeSlot } from "../../../../../lib/notifications";
-import { parseFeedback } from "../../../../../lib/counselling";
+import { hasStarted, parseFeedback } from "../../../../../lib/counselling";
 import Appointment from "../../../../../models/appointment";
 
-// PUT { rating, comment? }: a student rates one of THEIR OWN approved sessions.
-// Sending it again replaces the earlier rating.
+// PUT { rating, comment? }: a student rates one of THEIR OWN approved sessions,
+// once the session has started. Sending it again replaces the earlier rating.
 export async function PUT(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
@@ -47,6 +47,12 @@ export async function PUT(
         if (current.status !== "Approved") {
             return NextResponse.json(
                 { error: "You can only rate approved sessions." },
+                { status: 409 }
+            );
+        }
+        if (!hasStarted(current.date, current.start)) {
+            return NextResponse.json(
+                { error: "You can rate this session after it has started." },
                 { status: 409 }
             );
         }

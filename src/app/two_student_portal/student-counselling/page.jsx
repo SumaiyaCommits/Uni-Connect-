@@ -522,22 +522,24 @@ export default function StudentCounselling() {
                             Your feedback
                           </span>
                           <StarRating value={item.rating} size={18} />
-                          <button
-                            type="button"
-                            onClick={() => openFeedback(item)}
-                            style={{
-                              border: 0,
-                              background: "transparent",
-                              color: "#2563eb",
-                              font: "inherit",
-                              fontSize: "0.85rem",
-                              fontWeight: 700,
-                              cursor: "pointer",
-                              padding: 0,
-                            }}
-                          >
-                            Edit
-                          </button>
+                          {hasStarted(item.date, item.start) && (
+                            <button
+                              type="button"
+                              onClick={() => openFeedback(item)}
+                              style={{
+                                border: 0,
+                                background: "transparent",
+                                color: "#2563eb",
+                                font: "inherit",
+                                fontSize: "0.85rem",
+                                fontWeight: 700,
+                                cursor: "pointer",
+                                padding: 0,
+                              }}
+                            >
+                              Edit
+                            </button>
+                          )}
                         </div>
                         {item.feedback && (
                           <div
@@ -551,6 +553,10 @@ export default function StudentCounselling() {
                             {item.feedback}
                           </div>
                         )}
+                      </div>
+                    ) : !hasStarted(item.date, item.start) ? (
+                      <div style={{ fontSize: 13, color: "#71839a" }}>
+                        You can rate this session after it has started.
                       </div>
                     ) : (
                       <div>
