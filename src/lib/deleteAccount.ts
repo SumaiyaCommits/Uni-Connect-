@@ -1,7 +1,7 @@
 // Server-only: removes one account together with everything that hangs off it.
 // Used by "delete my account" (Account settings) and by an admin removing a user.
 import type mongoose from "mongoose";
-import { getMaterialsBucket, getProfileBucket } from "./gridfs";
+import { getChatBucket, getMaterialsBucket, getProfileBucket } from "./gridfs";
 import User from "../models/User";
 import Project from "../models/Project";
 import Application from "../models/Application";
@@ -43,6 +43,15 @@ export async function deleteUserAndData(user: {
         await removeFile(materialFiles, upload.fileId);
     }
     await Material.deleteMany({ uploader: id });
+
+    // Chat messages they wrote, and any files they shared in the chat.
+    const sharedFiles = await CourseMessage.find({ sender: id, attachment: { $exists: true, $ne: null } })
+        .select("attachment")
+        .lean();
+    const chatFiles = getChatBucket();
+    for (const shared of sharedFiles) {
+        await removeFile(chatFiles, shared.attachment?.fileId);
+    }
     await CourseMessage.deleteMany({ sender: id });
 
     if (user.role === "student") {

@@ -66,6 +66,8 @@ export default function StudentMaterials() {
     const [chatLoadFailed, setChatLoadFailed] = useState(false);
     const [chatText, setChatText] = useState("");
     const [sending, setSending] = useState(false);
+    const [chatFile, setChatFile] = useState(null);
+    const chatFileInput = useRef(null);
     const chatList = useRef(null);
     const stickToBottom = useRef(true);
 
@@ -154,23 +156,51 @@ export default function StudentMaterials() {
         setChatError("");
         setChatLoadFailed(false);
         setChatText("");
+        setChatFile(null);
         setChatLoading(true);
         setOpenChat(code);
+    }
+
+    // Checks the file chosen for the chat before it is sent.
+    function pickChatFile(event) {
+        const picked = event.target.files?.[0] || null;
+        event.target.value = "";
+        if (!picked) return;
+        if (!isAllowedFile(picked.name)) {
+            setChatError("That file type is not allowed. Use PDF, Word, PowerPoint, Excel, text, zip or an image.");
+            return;
+        }
+        if (picked.size > MAX_FILE_BYTES) {
+            setChatError(`That file is larger than ${formatSize(MAX_FILE_BYTES)}.`);
+            return;
+        }
+        setChatError("");
+        setChatFile(picked);
     }
 
     async function sendChat(event) {
         event.preventDefault();
         const text = chatText.trim();
-        if (!text || sending || !openChat) return;
+        if ((!text && !chatFile) || sending || !openChat) return;
 
         setSending(true);
         setChatError("");
         try {
-            const response = await fetch("/api/course-chat", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ course: openChat, text }),
-            });
+            let response;
+            if (chatFile) {
+                // A message with a file goes as a form; a text-only message stays plain JSON.
+                const form = new FormData();
+                form.append("course", openChat);
+                form.append("text", text);
+                form.append("file", chatFile);
+                response = await fetch("/api/course-chat", { method: "POST", body: form });
+            } else {
+                response = await fetch("/api/course-chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ course: openChat, text }),
+                });
+            }
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || "Could not send your message.");
 
@@ -178,6 +208,7 @@ export default function StudentMaterials() {
             setChatMessages((list) => [...list, data.message]);
             setChatCounts((counts) => ({ ...counts, [openChat]: (counts[openChat] || 0) + 1 }));
             setChatText("");
+            setChatFile(null);
         } catch (error) {
             setChatError(error.message || "Could not send your message.");
         } finally {
@@ -626,16 +657,48 @@ export default function StudentMaterials() {
                                                                     </button>
                                                                 )}
                                                             </div>
-                                                            <div
-                                                                style={{
-                                                                    whiteSpace: "pre-wrap",
-                                                                    overflowWrap: "anywhere",
-                                                                    fontSize: "0.92rem",
-                                                                    color: "#172b4d",
-                                                                }}
-                                                            >
-                                                                {message.text}
-                                                            </div>
+                                                            {message.text && (
+                                                                <div
+                                                                    style={{
+                                                                        whiteSpace: "pre-wrap",
+                                                                        overflowWrap: "anywhere",
+                                                                        fontSize: "0.92rem",
+                                                                        color: "#172b4d",
+                                                                    }}
+                                                                >
+                                                                    {message.text}
+                                                                </div>
+                                                            )}
+                                                            {message.attachment && (
+                                                                <a
+                                                                    href={`/api/course-chat/${message.id}/file`}
+                                                                    download={message.attachment.name}
+                                                                    style={{
+                                                                        display: "flex",
+                                                                        gap: 8,
+                                                                        alignItems: "center",
+                                                                        marginTop: message.text ? 6 : 0,
+                                                                        padding: "7px 10px",
+                                                                        border: "1px solid #bfdbfe",
+                                                                        borderRadius: 8,
+                                                                        background: "#eff6ff",
+                                                                        color: "#1d4ed8",
+                                                                        fontSize: "0.85rem",
+                                                                        fontWeight: 650,
+                                                                        textDecoration: "none",
+                                                                        overflowWrap: "anywhere",
+                                                                    }}
+                                                                >
+                                                                    <span style={{ flex: 1 }}>
+                                                                        {message.attachment.name}
+                                                                        <span style={{ fontWeight: 500, color: "#52647a" }}>
+                                                                            {" "}
+                                                                            · {formatSize(message.attachment.size)}
+                                                                        </span>
+                                                                    </span>
+                                                                    <span>Download</span>
+                                                                </a>
+                                                            )}
                                                         </div>
                                                     ))
                                                 )}
@@ -647,34 +710,90 @@ export default function StudentMaterials() {
                                                 </p>
                                             )}
 
-                                            <form
-                                                onSubmit={sendChat}
-                                                style={{ display: "flex", gap: 8, alignItems: "flex-end" }}
-                                            >
-                                                <textarea
-                                                    rows={2}
-                                                    maxLength={1000}
-                                                    value={chatText}
-                                                    onChange={(e) => setChatText(e.target.value)}
-                                                    onKeyDown={handleChatKey}
-                                                    placeholder={`Message ${section.code} students... (Enter to send, Shift+Enter for a new line)`}
-                                                    aria-label={`Write a message in the ${section.code} chat`}
-                                                    style={{
-                                                        flex: 1,
-                                                        resize: "vertical",
-                                                        padding: "10px 12px",
-                                                        border: "1px solid #d4e0ee",
-                                                        borderRadius: 10,
-                                                        font: "inherit",
-                                                    }}
-                                                />
-                                                <button
-                                                    className="sm-primary"
-                                                    type="submit"
-                                                    disabled={sending || !chatText.trim()}
-                                                >
-                                                    {sending ? "Sending..." : "Send"}
-                                                </button>
+                                            <form onSubmit={sendChat} style={{ display: "grid", gap: 8 }}>
+                                                <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+                                                    <textarea
+                                                        rows={2}
+                                                        maxLength={1000}
+                                                        value={chatText}
+                                                        onChange={(e) => setChatText(e.target.value)}
+                                                        onKeyDown={handleChatKey}
+                                                        placeholder={`Message ${section.code} students... (Enter to send, Shift+Enter for a new line)`}
+                                                        aria-label={`Write a message in the ${section.code} chat`}
+                                                        style={{
+                                                            flex: 1,
+                                                            resize: "vertical",
+                                                            padding: "10px 12px",
+                                                            border: "1px solid #d4e0ee",
+                                                            borderRadius: 10,
+                                                            font: "inherit",
+                                                        }}
+                                                    />
+                                                    <button
+                                                        className="sm-primary"
+                                                        type="submit"
+                                                        disabled={sending || (!chatText.trim() && !chatFile)}
+                                                    >
+                                                        {sending ? "Sending..." : "Send"}
+                                                    </button>
+                                                </div>
+                                                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                                                    <input
+                                                        ref={chatFileInput}
+                                                        type="file"
+                                                        hidden
+                                                        accept={ALLOWED_EXTENSIONS.map((ext) => `.${ext}`).join(",")}
+                                                        onChange={pickChatFile}
+                                                        aria-label={`Attach a file to the ${section.code} chat`}
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        style={smallButton}
+                                                        disabled={sending}
+                                                        onClick={() => chatFileInput.current?.click()}
+                                                    >
+                                                        Attach file
+                                                    </button>
+                                                    {chatFile ? (
+                                                        <span
+                                                            style={{
+                                                                display: "inline-flex",
+                                                                gap: 8,
+                                                                alignItems: "center",
+                                                                padding: "5px 10px",
+                                                                border: "1px solid #bfdbfe",
+                                                                borderRadius: 8,
+                                                                background: "#eff6ff",
+                                                                fontSize: "0.85rem",
+                                                                color: "#172b4d",
+                                                                overflowWrap: "anywhere",
+                                                            }}
+                                                        >
+                                                            {chatFile.name} · {formatSize(chatFile.size)}
+                                                            <button
+                                                                type="button"
+                                                                disabled={sending}
+                                                                onClick={() => setChatFile(null)}
+                                                                style={{
+                                                                    border: "none",
+                                                                    background: "none",
+                                                                    padding: 0,
+                                                                    color: "#be123c",
+                                                                    font: "inherit",
+                                                                    fontSize: "0.8rem",
+                                                                    cursor: "pointer",
+                                                                }}
+                                                            >
+                                                                Remove
+                                                            </button>
+                                                        </span>
+                                                    ) : (
+                                                        <span style={{ fontSize: "0.78rem", color: "#8293a8" }}>
+                                                            PDF, Word, PowerPoint, Excel, text, zip or image, up to{" "}
+                                                            {formatSize(MAX_FILE_BYTES)}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </form>
                                         </div>
                                     )}

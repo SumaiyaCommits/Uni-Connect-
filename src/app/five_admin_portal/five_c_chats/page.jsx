@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { formatSize } from "../../../lib/materials";
 
 const pageStyle = {
     maxWidth: 960,
@@ -205,7 +206,32 @@ export default function AdminCourseChatsPage() {
                                         )}
                                     </span>
                                 </div>
-                                <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{message.text}</div>
+                                {message.text && (
+                                    <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{message.text}</div>
+                                )}
+                                {message.attachment && (
+                                    <a
+                                        href={`/api/course-chat/${message.id}/file`}
+                                        download={message.attachment.name}
+                                        style={{
+                                            display: "inline-flex",
+                                            gap: 8,
+                                            alignItems: "center",
+                                            marginTop: message.text ? 8 : 0,
+                                            padding: "6px 10px",
+                                            border: "1px solid #bfdbfe",
+                                            borderRadius: 8,
+                                            background: "#eff6ff",
+                                            color: "#1d4ed8",
+                                            fontSize: "0.85rem",
+                                            fontWeight: 650,
+                                            textDecoration: "none",
+                                            overflowWrap: "anywhere",
+                                        }}
+                                    >
+                                        {message.attachment.name} · {formatSize(message.attachment.size)} · Download
+                                    </a>
+                                )}
                             </article>
                         ))}
                 </section>

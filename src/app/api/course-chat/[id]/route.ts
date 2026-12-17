@@ -3,9 +3,13 @@ import mongoose from "mongoose";
 import { connectDB } from "../../../../lib/mongodb";
 import { getSession } from "../../../../lib/session";
 import { requireAdmin } from "../../../../lib/adminGuard";
+import { getChatBucket } from "../../../../lib/gridfs";
 import CourseMessage from "../../../../models/CourseMessage";
 
+export const runtime = "nodejs";
+
 // DELETE: a student removes a chat message THEY wrote; an admin can remove any message.
+// A file shared in the message is removed with it.
 export async function DELETE(
     _request: Request,
     { params }: { params: Promise<{ id: string }> }
@@ -43,6 +47,9 @@ export async function DELETE(
         }
 
         await CourseMessage.deleteOne(isAdmin ? { _id: id } : { _id: id, sender: session.userId });
+        if (message.attachment?.fileId) {
+            await getChatBucket().delete(message.attachment.fileId).catch(() => { });
+        }
         return NextResponse.json({ ok: true });
     } catch (error) {
         console.error("Delete course message failed:", error);

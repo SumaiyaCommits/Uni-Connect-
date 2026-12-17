@@ -8,6 +8,13 @@ export function getMaterialsBucket() {
     return new mongoose.mongo.GridFSBucket(db, { bucketName: "materials" });
 }
 
+// Files attached to course chat messages.
+export function getChatBucket() {
+    const db = mongoose.connection.db;
+    if (!db) throw new Error("Database is not connected.");
+    return new mongoose.mongo.GridFSBucket(db, { bucketName: "chatfiles" });
+}
+
 // Profile pictures and student CVs.
 export function getProfileBucket() {
     const db = mongoose.connection.db;
