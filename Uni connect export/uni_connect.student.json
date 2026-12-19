@@ -1,0 +1,12 @@
+[{
+  "_id": {
+    "$oid": "6ade9fbb640dfac1a4171af6"
+  },
+  "student_id": "1",
+  "student_name": "Nusrat Jahan",
+  "department": "CSE",
+  "cgpa": 3.4,
+  "counselling_date": "",
+  "counselling_time": "",
+  "counsellor_booked": ""
+}]

@@ -1,0 +1,128 @@
+[{
+  "_id": {
+    "$oid": "6ae6ff3a6f6bcad797015c0c"
+  },
+  "email": "student@uni.edu",
+  "createdAt": {
+    "$date": "2026-11-01T08:58:34.938Z"
+  },
+  "department": "CSE",
+  "name": "Nusrat Jahan",
+  "passwordHash": "$2b$10$kTMqMFKX32sgwpLMWjZw6.HZfS4wL1XCa6tE58gbJoGx8Co3eWnw6",
+  "role": "student",
+  "universityId": "1",
+  "updatedAt": {
+    "$date": "2026-11-22T13:35:46.916Z"
+  },
+  "cgpa": 3.4,
+  "gender": "Female",
+  "phone": "",
+  "skills": [
+    "JavaScript"
+  ],
+  "photoFileId": {
+    "$oid": "6b02efad908853edbaa29a08"
+  }
+},
+{
+  "_id": {
+    "$oid": "6ae6ff3b6f6bcad797015c0d"
+  },
+  "email": "faculty@uni.edu",
+  "createdAt": {
+    "$date": "2026-11-01T08:58:35.054Z"
+  },
+  "department": "Computer Science & Engineering",
+  "name": "Test Faculty",
+  "passwordHash": "$2b$10$hRYJUVGP0hex/Hi1eHGSQOVmk3EI0eipWGMPcTvng.dFoiXuSDShu",
+  "role": "faculty",
+  "updatedAt": {
+    "$date": "2026-11-22T13:31:31.730Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6ae6ff3b6f6bcad797015c0e"
+  },
+  "email": "counsellor@uni.edu",
+  "createdAt": {
+    "$date": "2026-11-01T08:58:35.132Z"
+  },
+  "name": "Dr. Samira Ahmed",
+  "passwordHash": "$2b$10$NADozI.cDBv3P9QEgEd7zu9ukfdWfW0FMMkr0b1v8sHXML28ZXVei",
+  "role": "counsellor",
+  "updatedAt": {
+    "$date": "2026-11-22T13:31:31.815Z"
+  },
+  "initials": "SA",
+  "officeEnd": "17:00",
+  "officeStart": "13:00",
+  "specialty": "Academic planning and wellbeing",
+  "workDays": [
+    1,
+    3
+  ]
+},
+{
+  "_id": {
+    "$oid": "6ae7404f072f41b4e3171d39"
+  },
+  "email": "farhan@uni.edu",
+  "createdAt": {
+    "$date": "2026-11-01T13:36:15.407Z"
+  },
+  "initials": "FK",
+  "name": "Mr. Farhan Kabir",
+  "officeEnd": "13:00",
+  "officeStart": "09:00",
+  "passwordHash": "$2b$10$kYTW.lvzxpj1BtA1PO0/i.ojRz.D2Dsa1XyveiOIkUYmU5W8JcITW",
+  "role": "counsellor",
+  "specialty": "Stress management and study skills",
+  "updatedAt": {
+    "$date": "2026-11-22T13:31:31.900Z"
+  },
+  "workDays": [
+    2,
+    5
+  ]
+},
+{
+  "_id": {
+    "$oid": "6ae7404f072f41b4e3171d3a"
+  },
+  "email": "nadia@uni.edu",
+  "createdAt": {
+    "$date": "2026-11-01T13:36:15.486Z"
+  },
+  "initials": "NR",
+  "name": "Ms. Nadia Rahman",
+  "officeEnd": "14:00",
+  "officeStart": "10:00",
+  "passwordHash": "$2b$10$qNHeLSPOyhmUXOzTXtar3.PCURYVsvdd8598yZg44j8tu6FOPElF6",
+  "role": "counsellor",
+  "specialty": "Personal development and adjustment",
+  "updatedAt": {
+    "$date": "2026-11-22T13:31:31.984Z"
+  },
+  "workDays": [
+    4
+  ]
+},
+{
+  "_id": {
+    "$oid": "6ae81d93df4742094aa5d7e8"
+  },
+  "email": "student2@uni.edu",
+  "cgpa": 3.6,
+  "createdAt": {
+    "$date": "2026-11-02T05:20:19.455Z"
+  },
+  "department": "EEE",
+  "name": "Rafi Ahmed",
+  "passwordHash": "$2b$10$.zmqG4gm.ZIrk3y2EipNBeQGruI2DgmTASilxXQCSsxcwAbDd1N..",
+  "role": "student",
+  "universityId": "2",
+  "updatedAt": {
+    "$date": "2026-11-22T13:31:31.611Z"
+  }
+}]

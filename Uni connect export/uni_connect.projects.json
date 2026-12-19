@@ -1,0 +1,87 @@
+[{
+  "_id": {
+    "$oid": "6aeda933d724054a3757813c"
+  },
+  "faculty": {
+    "$oid": "6ae6ff3b6f6bcad797015c0d"
+  },
+  "title": "Smart Campus Navigation System",
+  "description": "Build an accessible campus navigation web app with interactive maps and location-aware guidance, so new students and visitors can find classrooms, labs and offices easily. Students will design the interface, work with map data, and test the app with real users.",
+  "type": "CSE499 · Capstone",
+  "domain": "Web & Accessibility",
+  "status": "pending",
+  "course": "Software Engineering",
+  "requiredSkills": [
+    "React",
+    "JavaScript",
+    "UI/UX Design"
+  ],
+  "minCgpa": 3,
+  "availableSlots": 3,
+  "archived": false,
+  "createdAt": {
+    "$date": "2026-11-06T10:17:23.769Z"
+  },
+  "updatedAt": {
+    "$date": "2026-11-06T10:17:23.769Z"
+  },
+  "__v": 0
+},
+{
+  "_id": {
+    "$oid": "6aeda9c1d724054a3757813d"
+  },
+  "faculty": {
+    "$oid": "6ae6ff3b6f6bcad797015c0d"
+  },
+  "title": "Bangla Natural Language Processing",
+  "description": "Explore language models and practical NLP methods for understanding Bangla text. Students will prepare datasets, train and evaluate simple classifiers, and report which methods work best for Bangla.",
+  "type": "Research opening",
+  "domain": "AI & Machine Learning",
+  "status": "pending",
+  "course": "Artificial Intelligence",
+  "requiredSkills": [
+    "Python",
+    "Machine Learning",
+    "Natural Language Processing"
+  ],
+  "minCgpa": 3.2,
+  "availableSlots": 2,
+  "archived": false,
+  "createdAt": {
+    "$date": "2026-11-06T10:19:45.492Z"
+  },
+  "updatedAt": {
+    "$date": "2026-11-06T10:29:57.227Z"
+  },
+  "__v": 0
+},
+{
+  "_id": {
+    "$oid": "6aedaa50d724054a3757813e"
+  },
+  "faculty": {
+    "$oid": "6ae6ff3b6f6bcad797015c0d"
+  },
+  "title": "Computer Vision Research Assistant",
+  "description": "Assist with image classification experiments, dataset preparation, and model evaluation in an ongoing computer vision research group.",
+  "type": "Research assistantship",
+  "domain": "AI & Machine Learning",
+  "status": "ongoing",
+  "course": "Machine Learning",
+  "requiredSkills": [
+    "Python",
+    "Deep Learning",
+    "Data Analysis"
+  ],
+  "minCgpa": 3.8,
+  "availableSlots": 1,
+  "archived": false,
+  "createdAt": {
+    "$date": "2026-11-06T10:22:08.930Z"
+  },
+  "updatedAt": {
+    "$date": "2026-11-06T10:30:03.401Z"
+  },
+  "__v": 0
+}]

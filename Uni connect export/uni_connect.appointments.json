@@ -1,0 +1,92 @@
+[{
+  "_id": {
+    "$oid": "6ae7544707b7deb133c616ce"
+  },
+  "counsellor": {
+    "$oid": "6ae6ff3b6f6bcad797015c0e"
+  },
+  "student": {
+    "$oid": "6ae6ff3a6f6bcad797015c0c"
+  },
+  "date": "2026-11-02",
+  "start": "13:00",
+  "end": "13:30",
+  "status": "Approved",
+  "active": true,
+  "createdAt": {
+    "$date": "2026-11-01T15:01:27.936Z"
+  },
+  "updatedAt": {
+    "$date": "2026-11-01T15:03:37.568Z"
+  },
+  "__v": 0
+},
+{
+  "_id": {
+    "$oid": "6ae819a7ec8366d6b4168fce"
+  },
+  "counsellor": {
+    "$oid": "6ae6ff3b6f6bcad797015c0e"
+  },
+  "student": {
+    "$oid": "6ae6ff3a6f6bcad797015c0c"
+  },
+  "date": "2026-11-04",
+  "start": "13:00",
+  "end": "13:30",
+  "status": "On hold",
+  "active": true,
+  "createdAt": {
+    "$date": "2026-11-02T05:03:35.135Z"
+  },
+  "updatedAt": {
+    "$date": "2026-11-06T09:51:29.942Z"
+  },
+  "__v": 0
+},
+{
+  "_id": {
+    "$oid": "6ae8683ce2a6755dd5866082"
+  },
+  "counsellor": {
+    "$oid": "6ae6ff3b6f6bcad797015c0e"
+  },
+  "student": {
+    "$oid": "6ae6ff3a6f6bcad797015c0c"
+  },
+  "date": "2026-11-04",
+  "start": "13:30",
+  "end": "14:00",
+  "status": "Approved",
+  "active": true,
+  "createdAt": {
+    "$date": "2026-11-02T10:38:52.525Z"
+  },
+  "updatedAt": {
+    "$date": "2026-11-02T10:39:41.206Z"
+  },
+  "__v": 0
+},
+{
+  "_id": {
+    "$oid": "6ae873d4e2a6755dd5866083"
+  },
+  "counsellor": {
+    "$oid": "6ae7404f072f41b4e3171d39"
+  },
+  "student": {
+    "$oid": "6ae6ff3a6f6bcad797015c0c"
+  },
+  "date": "2026-11-03",
+  "start": "12:30",
+  "end": "13:00",
+  "status": "Pending",
+  "active": true,
+  "createdAt": {
+    "$date": "2026-11-02T11:28:20.096Z"
+  },
+  "updatedAt": {
+    "$date": "2026-11-02T11:28:20.096Z"
+  },
+  "__v": 0
+}]

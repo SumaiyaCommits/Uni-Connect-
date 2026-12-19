@@ -1,0 +1,30 @@
+[{
+  "_id": {
+    "$oid": "6ae782c8854c5beaa06c2448"
+  },
+  "length": 122900,
+  "chunkSize": 261120,
+  "uploadDate": {
+    "$date": "2026-11-01T18:19:52.180Z"
+  },
+  "filename": "CSE 331L Hardware List (2) (1).pdf",
+  "metadata": {
+    "uploader": "6ae6ff3a6f6bcad797015c0c",
+    "contentType": "application/pdf"
+  }
+},
+{
+  "_id": {
+    "$oid": "6ae81cd1ec8366d6b4168fcf"
+  },
+  "length": 162771,
+  "chunkSize": 261120,
+  "uploadDate": {
+    "$date": "2026-11-02T05:17:05.059Z"
+  },
+  "filename": "UseCase-Examples.pdf",
+  "metadata": {
+    "uploader": "6ae6ff3a6f6bcad797015c0c",
+    "contentType": "application/pdf"
+  }
+}]

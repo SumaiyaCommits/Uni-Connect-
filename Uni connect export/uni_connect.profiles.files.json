@@ -1,0 +1,15 @@
+[{
+  "_id": {
+    "$oid": "6b02efad908853edbaa29a08"
+  },
+  "length": 1684558,
+  "chunkSize": 261120,
+  "uploadDate": {
+    "$date": "2026-11-22T13:35:42.030Z"
+  },
+  "filename": "IMG_0533(1).jpeg",
+  "metadata": {
+    "owner": "6ae6ff3a6f6bcad797015c0c",
+    "kind": "photo"
+  }
+}]

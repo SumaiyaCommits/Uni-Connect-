@@ -1,0 +1,50 @@
+[{
+  "_id": {
+    "$oid": "6ae782c8854c5beaa06c244a"
+  },
+  "title": "Hardware",
+  "course": "CSE331",
+  "description": "",
+  "fileName": "CSE 331L Hardware List (2) (1).pdf",
+  "contentType": "application/pdf",
+  "size": 122900,
+  "fileId": {
+    "$oid": "6ae782c8854c5beaa06c2448"
+  },
+  "uploader": {
+    "$oid": "6ae6ff3a6f6bcad797015c0c"
+  },
+  "downloads": 1,
+  "createdAt": {
+    "$date": "2026-11-01T18:19:52.186Z"
+  },
+  "updatedAt": {
+    "$date": "2026-11-01T18:21:39.415Z"
+  },
+  "__v": 0
+},
+{
+  "_id": {
+    "$oid": "6ae81cd1ec8366d6b4168fd1"
+  },
+  "title": "Use Cae Examples",
+  "course": "CSE327",
+  "description": "",
+  "fileName": "UseCase-Examples.pdf",
+  "contentType": "application/pdf",
+  "size": 162771,
+  "fileId": {
+    "$oid": "6ae81cd1ec8366d6b4168fcf"
+  },
+  "uploader": {
+    "$oid": "6ae6ff3a6f6bcad797015c0c"
+  },
+  "downloads": 2,
+  "createdAt": {
+    "$date": "2026-11-02T05:17:05.072Z"
+  },
+  "updatedAt": {
+    "$date": "2026-11-02T10:44:31.298Z"
+  },
+  "__v": 0
+}]

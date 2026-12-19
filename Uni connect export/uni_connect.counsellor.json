@@ -1,0 +1,16 @@
+[{
+  "_id": {
+    "$oid": "6ade87de640dfac1a4171adf"
+  },
+  "c_name": "Dr. Samira Ahmed",
+  "initial": "SA1",
+  "specialty": "Student Counsellor · Academic planning and wellbeing",
+  "c_email": "Counsellor1@nsu.edu",
+  "c_pass": "Sa123!@#",
+  "c_office_hours": "1:00 - 5:00",
+  "c_work_days": "MW",
+  "appointments_total": "6",
+  "appointments_a": "4",
+  "appointments_h": "1",
+  "appointments_r": "1"
+}]
